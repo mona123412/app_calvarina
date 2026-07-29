@@ -1,0 +1,28 @@
+namespace NfcKit.Internal;
+
+/// <summary>
+/// Costanti del mini-protocollo APDU "NDEF Type 4 Tag" (ISO 7816-4 su ISO-DEP)
+/// usato sia per leggere una carta/telefono emulato sia per emularne uno.
+///
+/// È un'unica fonte di verità condivisa da:
+/// - <c>Platforms/Android/NfcService.cs</c> (lettura, lato Android)
+/// - <c>Platforms/iOS/NfcService.cs</c> (lettura, lato iOS)
+/// - <c>Platforms/Android/NfcCardEmulatorService.cs</c> (emulazione HCE, solo Android)
+/// così l'AID e i comandi non sono mai duplicati/scritti a mano due volte.
+/// </summary>
+public static class NfcProtocol
+{
+    /// <summary>AID (Application Identifier) del nostro "Tag Type 4" virtuale.</summary>
+    public const string AidHex = "D2760000850101";
+
+    public static readonly byte[] SelectAid = { 0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01 };
+    public static readonly byte[] SelectCc = { 0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x03 };
+    public static readonly byte[] SelectNdef = { 0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x04 };
+
+    public static readonly byte[] StatusSuccess = { 0x90, 0x00 };
+    public static readonly byte[] StatusFileNotFound = { 0x6A, 0x82 };
+
+    /// <summary>Costruisce un comando READ BINARY (offset/lunghezza in un singolo byte, come nel protocollo originale).</summary>
+    public static byte[] ReadBinary(int offset, int length) =>
+        new byte[] { 0x00, 0xB0, (byte)((offset >> 8) & 0xFF), (byte)(offset & 0xFF), (byte)length };
+}

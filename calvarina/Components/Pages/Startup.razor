@@ -1,0 +1,256 @@
+@page "/"
+@inject NavigationManager NavManager
+@inject IJSRuntime JS
+
+<div class="screen-center fade-in">
+    <div class="dashboard-container">
+        <header class="dashboard-header">
+            <h1 class="glow-text">Pannello di Controllo</h1>
+            <p class="subtitle-text">Seleziona un'operazione per iniziare</p>
+        </header>
+
+        <div class="cards-grid">
+            <!-- Opzione 1: Impostazioni -->
+            <div class="menu-card settings-glow" @onclick='() => NavigateTo("/settings")'>
+                <div class="card-icon-wrapper settings-bg">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </div>
+                <div class="card-content">
+                    <h2>Impostazioni</h2>
+                    <p>Modifica modalità scura/chiara e gestisci le tue carte NFC fisiche o virtuali.</p>
+                </div>
+                <div class="card-arrow">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Opzione 2: Emulatore NFC -->
+            <div class="menu-card emulate-glow" @onclick='() => NavigateTo("/emulate")'>
+                <div class="card-icon-wrapper emulate-bg">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
+                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                        <path d="M6 14h.01"></path>
+                        <path d="M10 14h.01"></path>
+                        <path d="M18 14c0-2-1-3-3-3"></path>
+                    </svg>
+                </div>
+                <div class="card-content">
+                    <h2>Emulatore Carta NFC</h2>
+                    <p>Trasmetti i dati del telefono e usalo come se fosse un tag NFC / tessera di gioco.</p>
+                </div>
+                <div class="card-arrow">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Opzione 3: Sistema IoT Squadra -->
+            <div class="menu-card team-glow" @onclick='() => NavigateTo("/wifi")'>
+                <div class="card-icon-wrapper team-bg">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                        <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                    </svg>
+                </div>
+                <div class="card-content">
+                    <h2>Sistema IoT Squadra</h2>
+                    <p>Accedi alla modalità di gioco principale, gestisci la tua squadra e connettiti al server.</p>
+                </div>
+                <div class="card-arrow">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .dashboard-container {
+        width: 100%;
+        max-width: 540px;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .dashboard-header {
+        text-align: center;
+        margin-bottom: 0.5rem;
+    }
+
+    .glow-text {
+        font-size: 2.2rem;
+        font-weight: 800;
+        margin: 0;
+        letter-spacing: -0.5px;
+        background: linear-gradient(135deg, #fff 30%, #a5b4fc 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    
+    .light-theme .glow-text {
+        background: linear-gradient(135deg, #1e1b4b 30%, #4f46e5 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-shadow: none;
+    }
+
+    .subtitle-text {
+        color: var(--text-muted);
+        font-size: 1rem;
+        margin: 0.3rem 0 0;
+    }
+
+    .cards-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 1.1rem;
+        width: 100%;
+    }
+
+    /* Modern Card Layout */
+    .menu-card {
+        background: var(--card-bg);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 20px;
+        padding: 1.25rem;
+        display: flex;
+        align-items: center;
+        gap: 1.1rem;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+    }
+
+    .light-theme .menu-card {
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Glow Effects on Hover */
+    .menu-card::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    .settings-glow::after { background: radial-gradient(circle at 10% 20%, rgba(139, 92, 246, 0.08) 0%, transparent 60%); }
+    .emulate-glow::after  { background: radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.08) 0%, transparent 60%); }
+    .team-glow::after     { background: radial-gradient(circle at 10% 20%, rgba(16, 185, 129, 0.08) 0%, transparent 60%); }
+
+    .menu-card:hover {
+        transform: translateY(-4px) scale(1.015);
+        border-color: rgba(255, 255, 255, 0.18);
+        box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.4);
+    }
+    
+    .light-theme .menu-card:hover {
+        border-color: rgba(0, 0, 0, 0.12);
+        box-shadow: 0 12px 25px -5px rgba(0, 0, 0, 0.15);
+    }
+
+    .menu-card:hover::after {
+        opacity: 1;
+    }
+
+    /* Icons Wrapper */
+    .card-icon-wrapper {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        z-index: 1;
+    }
+
+    .card-icon-wrapper svg {
+        width: 26px;
+        height: 26px;
+    }
+
+    .settings-bg { background: rgba(139, 92, 246, 0.15); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.25); }
+    .emulate-bg  { background: rgba(59, 130, 246, 0.15);  color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.25); }
+    .team-bg     { background: rgba(16, 185, 129, 0.15);  color: #34d399; border: 1px solid rgba(16, 185, 129, 0.25); }
+    
+    .light-theme .settings-bg { background: rgba(139, 92, 246, 0.1); color: #7c3aed; }
+    .light-theme .emulate-bg  { background: rgba(59, 130, 246, 0.1);  color: #2563eb; }
+    .light-theme .team-bg     { background: rgba(16, 185, 129, 0.1);  color: #059669; }
+
+    /* Content */
+    .card-content {
+        flex: 1;
+        text-align: left;
+        z-index: 1;
+    }
+
+    .card-content h2 {
+        font-size: 1.2rem;
+        font-weight: 700;
+        margin: 0 0 0.25rem 0;
+        color: var(--text-main);
+    }
+
+    .card-content p {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        margin: 0;
+        line-height: 1.4;
+    }
+
+    /* Arrow icon */
+    .card-arrow {
+        color: var(--text-muted);
+        opacity: 0;
+        transform: translateX(-10px);
+        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        display: flex;
+        align-items: center;
+        z-index: 1;
+    }
+
+    .card-arrow svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .menu-card:hover .card-arrow {
+        opacity: 1;
+        transform: translateX(0);
+        color: var(--text-main);
+    }
+</style>
+
+@code {
+    private async Task NavigateTo(string path)
+    {
+        await JS.InvokeVoidAsync("SoundService.click");
+        NavManager.NavigateTo(path);
+    }
+}

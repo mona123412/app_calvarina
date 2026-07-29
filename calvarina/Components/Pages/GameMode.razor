@@ -1,0 +1,132 @@
+@page "/gamemode"
+@inject NavigationManager NavManager
+@inject GameState GameState
+@inject IJSRuntime JS
+@inject SettingsService AppSettings
+
+<div class="screen-center fade-in">
+    <div class="glass-card">
+        <header class="settings-header">
+            <button class="back-btn" @onclick="GoBack">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+            </button>
+            <h1>Modalità di Gioco</h1>
+            <div style="width: 40px;"></div>
+        </header>
+        <p>Scegli la modalità e la durata della partita.</p>
+
+        <div class="input-group">
+            <label class="modern-label">Modalità:</label>
+            <div class="mode-selection" style="display: flex; flex-direction: column; gap: 0.8rem;">
+                <button class="btn-modern @(GameState.Mode == "deathmatch" ? "btn-primary" : "btn-secondary")" @onclick="SelectDeathmatch">
+                    Deathmatch
+                </button>
+                <button class="btn-modern @(GameState.Mode == "catturabandiera" ? "btn-primary" : "btn-secondary")" @onclick="SelectCatturaBandiera">
+                    Cattura Bandiera
+                </button>
+                <button class="btn-modern @(GameState.Mode == "bomb" ? "btn-primary" : "btn-secondary")" @onclick="SelectBomb">
+                    Bomb
+                </button>
+                <button class="btn-modern @(GameState.Mode == "dominio" ? "btn-primary" : "btn-secondary")" @onclick="SelectDominio">
+                    Dominio
+                </button>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label class="modern-label">Tempo di gioco (minuti):</label>
+            <input type="number" min="1" max="60" @bind="GameState.TotalTimeMinutes" class="modern-input" />
+        </div>
+
+        <button class="btn-modern btn-primary mt-4" @onclick="GoToTeam" disabled="@string.IsNullOrEmpty(GameState.Mode)">
+            <span>Avanti</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+        </button>
+    </div>
+</div>
+
+<style>
+    .settings-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.75rem;
+    }
+    .settings-header h1 {
+        font-size: 1.4rem;
+        font-weight: 800;
+        margin: 0;
+        color: var(--text-main);
+    }
+    .back-btn {
+        background: var(--card-bg);
+        border: 1px solid rgba(255,255,255,0.1);
+        color: var(--text-main);
+        width: 40px; height: 40px;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .light-theme .back-btn { border-color: rgba(0,0,0,0.08); }
+    .back-btn:hover { transform: scale(1.05); background: rgba(255,255,255,0.15); }
+    .back-btn svg { width: 18px; height: 18px; }
+</style>
+
+@code {
+
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrEmpty(GameState.Mode))
+        {
+            GameState.Mode = "deathmatch"; // default
+            GameState.ModeInt = 1; // default
+        }
+    }
+
+    private async Task GoBack()
+    {
+        await AppSettings.PlaySound(JS, "SoundService.click");
+        NavManager.NavigateTo("/", replace: true);
+    }
+
+    private async Task SelectDeathmatch()
+    {
+        await AppSettings.PlaySound(JS, "SoundService.click");
+        GameState.Mode = "deathmatch";
+        GameState.ModeInt = 1;
+    }
+
+    private async Task SelectCatturaBandiera()
+    {
+        await AppSettings.PlaySound(JS, "SoundService.click");
+        GameState.Mode = "catturabandiera";
+        GameState.ModeInt = 2;
+    }
+
+    private async Task SelectBomb()
+    {
+        await AppSettings.PlaySound(JS, "SoundService.click");
+        GameState.Mode = "bomb";
+        GameState.ModeInt = -1;
+    }
+
+    private async Task SelectDominio()
+    {
+        await AppSettings.PlaySound(JS, "SoundService.click");
+        GameState.Mode = "dominio";
+        GameState.ModeInt = -2;
+    }
+
+    private async Task GoToTeam()
+    {
+        await AppSettings.PlaySound(JS, "SoundService.click");
+        NavManager.NavigateTo("/team", replace: true);
+    }
+}

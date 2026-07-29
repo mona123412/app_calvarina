@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="ApiKit/ApiKit.csproj" />
+  <Project Path="calvarina/calvarina.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+  <Project Path="NfcKit/NfcKit.csproj" />
+</Solution>

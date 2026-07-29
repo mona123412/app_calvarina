@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Prefisso "nfckit_" per evitare collisioni col file strings.xml dell'app principale -->
+    <string name="nfckit_emulator_service_desc">Emulazione carta NFC</string>
+    <string name="nfckit_emulator_aid_desc">Carta virtuale NfcKit</string>
+</resources>

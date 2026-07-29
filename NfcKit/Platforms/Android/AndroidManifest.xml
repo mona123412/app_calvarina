@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+        Solo il permesso: il <service> dell'emulatore HCE NON va dichiarato qui a mano,
+        viene generato automaticamente dagli attributi [Service]/[IntentFilter]/[MetaData]
+        su NfcCardEmulatorService.cs (è lo stesso meccanismo con cui MauiAppCompatActivity
+        genera la voce <activity> a partire da [Activity] su MainActivity).
+    -->
+    <uses-permission android:name="android.permission.NFC" />
+</manifest>
