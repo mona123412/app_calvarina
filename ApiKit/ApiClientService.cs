@@ -1,24 +1,24 @@
 using System.Net.Http.Json;
+using System.Text.Json;
+using ApiKit.Models;
 
 namespace ApiKit
 {
-    /// <summary>
-    /// Classe principale della libreria. Espone metodi semplici:
-    /// - SendDataAsync(dato)      -> manda un dato al server
-    /// - GetDataAsync&lt;T&gt;()        -> chiede un dato una tantum al server
-    /// - StartListening()/Stop..  -> ascolto continuo di novità/comandi (polling)
-    /// </summary>
     public class ApiClientService : IDisposable
     {
         private readonly HttpClient _http;
         private readonly ApiConfig _config;
         private CancellationTokenSource? _pollingCts;
 
-        /// <summary>Evento scatenato ogni volta che arriva un nuovo dato/comando dal server</summary>
-        public event Action<string>? OnDataReceived;
-
-        /// <summary>Evento scatenato se una chiamata fallisce (utile per mostrare errori a video)</summary>
+        public event Action<GameStatus>? OnStatusReceived;
+        public event Action<List<Player>>? OnPlayersReceived;
         public event Action<Exception>? OnError;
+        public event Action? OnConnectionLost;
+
+        private static readonly JsonSerializerOptions JsonOpts = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
 
         public ApiClientService(ApiConfig config)
         {
@@ -28,21 +28,76 @@ namespace ApiKit
                 BaseAddress = new Uri(config.BaseUrl),
                 Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds)
             };
-
-            if (!string.IsNullOrWhiteSpace(config.ApiKey))
-                _http.DefaultRequestHeaders.Add(config.ApiKeyHeaderName, config.ApiKey);
         }
 
-        /// <summary>
-        /// Manda un dato al server. Basta chiamare questo metodo passando
-        /// l'oggetto che vuoi inviare (es. new GameData { ... }).
-        /// </summary>
-        public async Task<bool> SendDataAsync<T>(T dato)
+        public void UpdateBaseUrl(string baseUrl)
+        {
+            _http.BaseAddress = new Uri(baseUrl);
+        }
+
+        public async Task<GameStatus?> GetStatusAsync()
         {
             try
             {
-                var response = await _http.PostAsJsonAsync(_config.SendEndpoint, dato);
-                return response.IsSuccessStatusCode;
+                return await _http.GetFromJsonAsync<GameStatus>("/api/status", JsonOpts);
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return null;
+            }
+        }
+
+        public async Task<List<Player>?> GetPlayersAsync()
+        {
+            try
+            {
+                var resp = await _http.GetFromJsonAsync<PlayersResponse>("/api/players", JsonOpts);
+                return resp?.Players;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return null;
+            }
+        }
+
+        public async Task<RegisterResult> RegisterAsync(string name, int team)
+        {
+            try
+            {
+                var req = new RegisterRequest { Name = name, Team = team };
+                var resp = await _http.PostAsJsonAsync("/api/register", req, JsonOpts);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var body = await resp.Content.ReadFromJsonAsync<RegisterResponse>(JsonOpts);
+                    return new RegisterResult { Success = true, Id = body?.Id ?? 0 };
+                }
+                try
+                {
+                    var err = await resp.Content.ReadFromJsonAsync<RegisterErrResponse>(JsonOpts);
+                    return new RegisterResult { Success = false, Error = err?.Error ?? "Registrazione rifiutata dal server." };
+                }
+                catch
+                {
+                    return new RegisterResult { Success = false, Error = "Registrazione rifiutata dal server." };
+                }
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return new RegisterResult { Success = false, Error = ex.Message };
+            }
+        }
+
+        public async Task<bool> ToggleReadyAsync(int playerId)
+        {
+            try
+            {
+                var req = new PlayerActionRequest { PlayerId = playerId };
+                var resp = await _http.PostAsJsonAsync("/api/ready", req, JsonOpts);
+                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                return body?.Success ?? false;
             }
             catch (Exception ex)
             {
@@ -51,32 +106,151 @@ namespace ApiKit
             }
         }
 
-        /// <summary>
-        /// Chiede al server un dato specifico, una sola volta (non continuo).
-        /// </summary>
-        public async Task<T?> GetDataAsync<T>(string? endpointOverride = null)
+        public async Task<bool> SendHeartbeatAsync(int playerId)
         {
             try
             {
-                var endpoint = endpointOverride ?? _config.ReceiveEndpoint;
-                return await _http.GetFromJsonAsync<T>(endpoint);
+                var req = new PlayerActionRequest { PlayerId = playerId };
+                var resp = await _http.PostAsJsonAsync("/api/heartbeat", req, JsonOpts);
+                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                return body?.Success ?? false;
             }
             catch (Exception ex)
             {
                 OnError?.Invoke(ex);
-                return default;
+                return false;
             }
         }
 
-        /// <summary>
-        /// Avvia l'ascolto continuo: ogni PollingIntervalMs controlla il server
-        /// e, se trova qualcosa di nuovo, scatena OnDataReceived.
-        /// Chiamalo una volta all'avvio della pagina/app.
-        /// </summary>
-        public void StartListening()
+        public async Task<bool> LeaveAsync(int playerId)
         {
-            if (_pollingCts != null) return; // già in ascolto
+            try
+            {
+                var req = new PlayerActionRequest { PlayerId = playerId };
+                var resp = await _http.PostAsJsonAsync("/api/leave", req, JsonOpts);
+                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                return body?.Success ?? false;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
 
+        public async Task<bool> TestConnectionAsync()
+        {
+            try
+            {
+                var resp = await _http.GetAsync("/api/status");
+                return resp.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> ReportScoreAsync(int playerId, int amount)
+        {
+            try
+            {
+                var req = new ScoreRequest { PlayerId = playerId, Amount = amount };
+                var resp = await _http.PostAsJsonAsync("/api/score", req, JsonOpts);
+                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                return body?.Success ?? false;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
+
+        public async Task<GameResultsResponse?> GetResultsAsync()
+        {
+            try
+            {
+                return await _http.GetFromJsonAsync<GameResultsResponse>("/api/results", JsonOpts);
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return null;
+            }
+        }
+
+        public async Task<bool> ClaimDominioAsync(int playerId, int team)
+        {
+            try
+            {
+                var req = new ClaimDominioRequest { PlayerId = playerId, Team = team };
+                var resp = await _http.PostAsJsonAsync("/api/dominio/claim", req, JsonOpts);
+                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                return body?.Success ?? false;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
+
+        public async Task<DefuseResponse> DefuseBombAsync(int playerId, string code)
+        {
+            var result = new DefuseResponse { Success = false, Reason = "not_active" };
+            try
+            {
+                var req = new DefuseRequest { PlayerId = playerId, Code = code };
+                var resp = await _http.PostAsJsonAsync("/api/bomb/defuse", req, JsonOpts);
+                if (resp.IsSuccessStatusCode)
+                {
+                    result.Success = true;
+                    return result;
+                }
+                try { result = await resp.Content.ReadFromJsonAsync<DefuseResponse>(JsonOpts) ?? result; }
+                catch { }
+                return result;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                result.Reason = "network";
+                return result;
+            }
+        }
+
+        public async Task<bool> EmergencyStopAsync()
+        {
+            try
+            {
+                await _http.PostAsync("/api/admin/stop", null);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
+
+        public async Task<bool> ConfirmResultsOkAsync()
+        {
+            try
+            {
+                await _http.PostAsync("/api/admin/results_ok", null);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
+
+        public void StartPolling()
+        {
+            if (_pollingCts != null) return;
             _pollingCts = new CancellationTokenSource();
             var token = _pollingCts.Token;
 
@@ -86,22 +260,31 @@ namespace ApiKit
                 {
                     try
                     {
-                        var raw = await _http.GetStringAsync(_config.ReceiveEndpoint, token);
-                        if (!string.IsNullOrWhiteSpace(raw))
-                            OnDataReceived?.Invoke(raw);
+                        var status = await GetStatusAsync();
+                        if (status != null)
+                            OnStatusReceived?.Invoke(status);
+                        else
+                            OnConnectionLost?.Invoke();
+
+                        var players = await GetPlayersAsync();
+                        if (players != null)
+                            OnPlayersReceived?.Invoke(players);
                     }
                     catch (Exception ex) when (!token.IsCancellationRequested)
                     {
                         OnError?.Invoke(ex);
                     }
 
-                    await Task.Delay(_config.PollingIntervalMs, token).ContinueWith(_ => { });
+                    try
+                    {
+                        await Task.Delay(_config.PollingIntervalMs, token);
+                    }
+                    catch (TaskCanceledException) { break; }
                 }
             }, token);
         }
 
-        /// <summary>Ferma l'ascolto continuo.</summary>
-        public void StopListening()
+        public void StopPolling()
         {
             _pollingCts?.Cancel();
             _pollingCts = null;
@@ -109,7 +292,7 @@ namespace ApiKit
 
         public void Dispose()
         {
-            StopListening();
+            StopPolling();
             _http.Dispose();
         }
     }

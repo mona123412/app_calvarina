@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Tema dello splash nativo Calvarina.
+        - windowBackground arancione: evita qualunque lampeggio bianco/brutto.
+        - Su Android 12+ imposta anche gli attributi del system splash (sfondo arancione
+          + icona = fucile nero), così il passaggio al nostro SplashActivity è continuo.
+    -->
+    <style name="CalvarinaSplashTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splashOrange</item>
+        <item name="android:windowSplashScreenBackground">@color/splashOrange</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_rifle_black</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>

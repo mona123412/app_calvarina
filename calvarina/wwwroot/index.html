@@ -18,11 +18,14 @@
     <div id="app">Loading...</div>
 
     <div id="blazor-error-ui" data-nosnippet>
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+        <div class="error-ui-inner">
+            Si è verificato un errore inatteso.
+            <a href="." class="reload">Ricarica</a>
+            <span class="dismiss" id="blazor-error-dismiss">&times;</span>
+        </div>
     </div>
 
+    <script src="SoundService.js"></script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>
 
 </body>

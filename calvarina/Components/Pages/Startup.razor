@@ -6,7 +6,7 @@
     <div class="dashboard-container">
         <header class="dashboard-header">
             <h1 class="glow-text">Pannello di Controllo</h1>
-            <p class="subtitle-text">Seleziona un'operazione per iniziare</p>
+            <p class="subtitle-text">Calvarina</p>
         </header>
 
         <div class="cards-grid">
@@ -54,7 +54,7 @@
             </div>
 
             <!-- Opzione 3: Sistema IoT Squadra -->
-            <div class="menu-card team-glow" @onclick='() => NavigateTo("/wifi")'>
+            <div class="menu-card team-glow" @onclick='() => NavigateTo("/connect")'>
                 <div class="card-icon-wrapper team-bg">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
@@ -250,7 +250,7 @@
 @code {
     private async Task NavigateTo(string path)
     {
-        await JS.InvokeVoidAsync("SoundService.click");
+        try { await JS.InvokeVoidAsync("SoundService.click"); } catch { }
         NavManager.NavigateTo(path);
     }
 }

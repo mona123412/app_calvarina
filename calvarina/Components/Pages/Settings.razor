@@ -535,7 +535,7 @@
         NfcService.StopListening();
     }
 
-    private void OnNfcTagDetected(object? sender, MauiApp4.Services.NfcTagEventArgs e)
+    private void OnNfcTagDetected(object? sender, NfcKit.NfcTagEventArgs e)
     {
         InvokeAsync(async () =>
         {
