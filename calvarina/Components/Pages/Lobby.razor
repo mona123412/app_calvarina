@@ -25,15 +25,22 @@
             </div>
         }
 
-        <!-- Fase di attesa (operator ha premuto start) -->
-        @if (gameStatus != null && (gameStatus.Status == "preparing" || gameStatus.Status == "countdown"))
+        <!-- Fase di attesa (operator ha premuto start) o pausa bandiera -->
+        @if (gameStatus != null && (gameStatus.Status == "preparing" || gameStatus.Status == "countdown" || gameStatus.Status == "break"))
         {
             <div class="ready-phase">
                 @if (gameStatus.Status == "countdown")
                 {
                     <div class="countdown-banner">
                         <div class="countdown-number" @key="countdownDisplay">@countdownDisplay</div>
-                        <span>La partita inizia tra...</span>
+                        <span>@(gameStatus.CountdownResume ? "La partita riprende tra..." : "La partita inizia tra...")</span>
+                    </div>
+                }
+                else if (gameStatus.Status == "break")
+                {
+                    <div class="preparing-banner">
+                        <span>@(gameStatus.FlagsCaptured >= 1 ? "Bandiera catturata! " : "")Riposizionate la bandiera al centro e tornate alla base. Segna Pronto per riprendere.</span>
+                        <span class="ready-progress">@players.Count(p => p.Ready && p.Connected) / @players.Count(p => p.Connected) pronti</span>
                     </div>
                 }
                 else
@@ -577,6 +584,22 @@
             {
                 if (_countdownStartMs <= 0) return;
                 long elapsed = (long)(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _countdownStartMs);
+
+                // Fine del countdown: la partita parte allo stesso istante su tutti
+                // i telefoni, calcolato dall'ora esatta di inizio inviata dal server
+                // (countdown_start_ms + 5000ms) senza aspettare il prossimo poll.
+                if (elapsed >= 5000)
+                {
+                    InvokeAsync(() =>
+                    {
+                        StopCountdownDisplay();
+                        if (gameStatus != null)
+                            SyncGameState(gameStatus);
+                        NavManager.NavigateTo("/play", replace: true);
+                    });
+                    return;
+                }
+
                 int remaining = (int)Math.Ceiling((5000 - elapsed) / 1000.0);
                 if (remaining < 1) remaining = 1;
                 InvokeAsync(() =>
@@ -641,6 +664,11 @@
         GameState.TotalTimeMinutes = status.TimeMinutes;
         GameState.TeamName = me?.Team is int t ? GetTeamName(t) : "Squadra";
         GameState.RemainingTimeSeconds = status.TimeLeftSec;
+        GameState.NfcFlags = status.NfcFlags;
+        GameState.FlagTarget = status.FlagTarget;
+        GameState.FlagsCaptured = status.FlagsCaptured;
+        GameState.StopOnFlag = status.FlagStopOnCapture;
+        GameState.EndOnAll = status.FlagEndOnAll;
         GameState.ModeInt = status.Mode switch
         {
             "deathmatch" => 1,

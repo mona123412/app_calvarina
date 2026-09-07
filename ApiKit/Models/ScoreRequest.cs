@@ -9,5 +9,8 @@ namespace ApiKit.Models
 
         [JsonPropertyName("amount")]
         public int Amount { get; set; }
+
+        [JsonPropertyName("flag_uid")]
+        public string FlagUid { get; set; } = "";
     }
 }

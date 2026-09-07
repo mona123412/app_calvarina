@@ -151,11 +151,11 @@ namespace ApiKit
             }
         }
 
-        public async Task<bool> ReportScoreAsync(int playerId, int amount)
+        public async Task<bool> ReportScoreAsync(int playerId, int amount, string flagUid = "")
         {
             try
             {
-                var req = new ScoreRequest { PlayerId = playerId, Amount = amount };
+                var req = new ScoreRequest { PlayerId = playerId, Amount = amount, FlagUid = flagUid };
                 var resp = await _http.PostAsJsonAsync("/api/score", req, JsonOpts);
                 var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
                 return body?.Success ?? false;
@@ -203,6 +203,30 @@ namespace ApiKit
             {
                 var req = new DefuseRequest { PlayerId = playerId, Code = code };
                 var resp = await _http.PostAsJsonAsync("/api/bomb/defuse", req, JsonOpts);
+                if (resp.IsSuccessStatusCode)
+                {
+                    result.Success = true;
+                    return result;
+                }
+                try { result = await resp.Content.ReadFromJsonAsync<DefuseResponse>(JsonOpts) ?? result; }
+                catch { }
+                return result;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                result.Reason = "network";
+                return result;
+            }
+        }
+
+        public async Task<DefuseResponse> SubmitFlagCodeAsync(int playerId, string code)
+        {
+            var result = new DefuseResponse { Success = false, Reason = "not_active" };
+            try
+            {
+                var req = new DefuseRequest { PlayerId = playerId, Code = code };
+                var resp = await _http.PostAsJsonAsync("/api/flag/code", req, JsonOpts);
                 if (resp.IsSuccessStatusCode)
                 {
                     result.Success = true;

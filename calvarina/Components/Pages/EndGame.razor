@@ -43,6 +43,12 @@
                     }
                 </div>
             }
+            @if (results.Mode == "catturabandiera" && results.EndReason == "all_flags")
+            {
+                <div class="summary-box">
+                    <span style="color:#6ee7b7">Tutte le bandiere sono state catturate!</span>
+                </div>
+            }
 
             <div class="stats-container mt-4 mb-4">
                 @foreach (var t in results.Teams)

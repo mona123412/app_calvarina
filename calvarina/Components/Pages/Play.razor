@@ -51,14 +51,29 @@
             {
                 <div class="mode-info">
                     <span class="mode-badge badge-ctf">Cattura Bandiera</span>
-                    <p class="mode-desc">Avvicina il tag NFC alla bandiera per catturarla</p>
+                    <p class="mode-desc">@(GameState.NfcFlags ? "Avvicina il tag NFC alla bandiera per catturarla" : "Vai al server, leggi il codice della bandiera e inseriscilo")</p>
                 </div>
 
                 <div class="score-display score-display--big">
                     <div class="score-label">Bandiere Catturate</div>
                     <div class="score-value score-value--huge">@GameState.Score</div>
-                    <div class="score-sublabel">in attesa di tag NFC...</div>
+                    <div class="score-sublabel">@(GameState.NfcFlags ? "in attesa di tag NFC..." : "in attesa del codice...") — bandiere di questo giro: @GameState.FlagsCaptured / @GameState.FlagTarget</div>
                 </div>
+
+                @if (!GameState.NfcFlags)
+                {
+                    <div class="bomb-defuse">
+                        <input type="text" class="defuse-input" placeholder="Codice a 4 cifre"
+                               maxlength="4" @bind="flagCode" @bind:event="oninput" inputmode="numeric" />
+                        <button class="btn-defuse" @onclick="TryFlagCode" disabled="@(flagCode.Length < 4)">
+                            Prendi bandiera
+                        </button>
+                        @if (!string.IsNullOrEmpty(flagFeedback))
+                        {
+                            <p class="defuse-feedback @(flagError ? "err" : "ok")">@flagFeedback</p>
+                        }
+                    </div>
+                }
             }
             else if (GameState.Mode == "dominio")
             {
@@ -465,6 +480,14 @@
     private string defuseCode = "";
     private string defuseFeedback = "";
     private bool defuseError = false;
+    private string flagCode = "";
+    private string flagFeedback = "";
+    private bool flagError = false;
+
+    // Anti-cheat: carte già usate da questo giocatore nel giro corrente.
+    // Ogni carta può contare una volta sola; il set si azzera a ogni nuovo giro (pausa bandiera / reset server).
+    private readonly HashSet<string> _usedCards = new(StringComparer.OrdinalIgnoreCase);
+    private int _lastFlagsCaptured = -1;
 
     private int DominioTeam { get; set; }
     private string DominioTeamName => DominioTeam switch
@@ -488,6 +511,9 @@
 
     protected override void OnInitialized()
     {
+        _usedCards.Clear();
+        _lastFlagsCaptured = -1;
+
         if (AppSettings.SoundEnabled)
             NativeSound.PlayWhistleStart();
 
@@ -496,11 +522,18 @@
         GameState.OnTimeUp += HandleTimeUp;
         GameMgmt.OnStatusUpdated += HandleGameStatus;
         GameMgmt.OnResultsReady += HandleResultsReady;
+        GameMgmt.OnFlagBreak += HandleFlagBreak;
 
         if (!GameState.IsGameRunning)
-            GameState.StartGame(GameState.TotalTimeMinutes);
+        {
+            // Ripresa dopo la pausa bandiera: riparte dai secondi residui.
+            if (GameState.RemainingTimeSeconds > 0)
+                GameState.StartGameFromRemainingSeconds(GameState.RemainingTimeSeconds);
+            else
+                GameState.StartGame(GameState.TotalTimeMinutes);
+        }
 
-        if (GameState.Mode == "catturabandiera")
+        if (GameState.Mode == "catturabandiera" && GameState.NfcFlags)
         {
             NfcService.TagDetected += OnNfcTagDetected;
             NfcService.StartListening();
@@ -509,11 +542,22 @@
 
     private void HandleGameStatus(GameStatus status)
     {
+        GameState.NfcFlags = status.NfcFlags;
+        GameState.FlagTarget = status.FlagTarget;
+        GameState.FlagsCaptured = status.FlagsCaptured;
+        GameState.StopOnFlag = status.FlagStopOnCapture;
+        GameState.EndOnAll = status.FlagEndOnAll;
+
+        // Round reset: il contatore bandiere è sceso → nuovo giro → carte usate ripulite.
+        if (_lastFlagsCaptured >= 0 && status.FlagsCaptured < _lastFlagsCaptured)
+            _usedCards.Clear();
+        _lastFlagsCaptured = status.FlagsCaptured;
+
         if (GameState.Mode == "dominio" && DominioTeam != status.DominioTeam)
         {
             DominioTeam = status.DominioTeam;
-            InvokeAsync(StateHasChanged);
         }
+        InvokeAsync(StateHasChanged);
     }
 
     private void HandleResultsReady()
@@ -522,6 +566,15 @@
         {
             GameState.StopGame();
             NavManager.NavigateTo("/endgame", replace: true);
+        });
+    }
+
+    private void HandleFlagBreak()
+    {
+        InvokeAsync(() =>
+        {
+            GameState.StopGame();
+            NavManager.NavigateTo("/lobby", replace: true);
         });
     }
 
@@ -536,13 +589,64 @@
 
             if (isAuthorized || isEmulator)
             {
+                // Anti-cheat: la stessa carta (stesso UID) non può contare più di una volta per giro.
+                if (!_usedCards.Add(uid))
+                {
+                    if (AppSettings.SoundEnabled)
+                        await AppSettings.PlaySound(JS, "SoundService.click");
+                    return;
+                }
+
                 if (AppSettings.SoundEnabled)
                     NativeSound.PlayFlagCaptured();
                 GameState.AddScore();
-                await GameMgmt.ReportScoreAsync(1);
-                NavManager.NavigateTo("/play", replace: true);
+                await GameMgmt.ReportScoreAsync(1, uid);
+                if (GameState.StopOnFlag)
+                {
+                    GameState.PauseTimer();
+                    NavManager.NavigateTo("/lobby", replace: true);
+                }
+                else
+                {
+                    NavManager.NavigateTo("/play", replace: true);
+                }
             }
         });
+    }
+
+    private async Task TryFlagCode()
+    {
+        if (AppSettings.SoundEnabled)
+            await AppSettings.PlaySound(JS, "SoundService.click");
+        var res = await GameMgmt.SubmitFlagCodeAsync(flagCode);
+        if (res.Success)
+        {
+            if (AppSettings.SoundEnabled)
+                NativeSound.PlayFlagCaptured();
+            flagFeedback = "Bandiera catturata!";
+            flagError = false;
+            GameState.AddScore();
+            if (GameState.StopOnFlag)
+            {
+                GameState.PauseTimer();
+                NavManager.NavigateTo("/lobby", replace: true);
+            }
+            else
+            {
+                NavManager.NavigateTo("/play", replace: true);
+            }
+        }
+        else
+        {
+            flagFeedback = res.Reason switch
+            {
+                "wrong_code" => "Codice errato.",
+                "already_used" => "Bandiera già catturata in questo giro.",
+                _ => "Non è il momento di prendere la bandiera."
+            };
+            flagError = true;
+        }
+        StateHasChanged();
     }
 
     private async Task RecordDeath()
@@ -614,6 +718,7 @@
         GameState.OnTimeUp -= HandleTimeUp;
         GameMgmt.OnStatusUpdated -= HandleGameStatus;
         GameMgmt.OnResultsReady -= HandleResultsReady;
+        GameMgmt.OnFlagBreak -= HandleFlagBreak;
         NfcService.TagDetected -= OnNfcTagDetected;
         NfcService.StopListening();
     }

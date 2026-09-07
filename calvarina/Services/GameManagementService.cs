@@ -25,6 +25,7 @@ namespace calvarina.Services
         public event Action? OnDisconnected;
         public event Action? OnGameStarted;
         public event Action? OnResultsReady;
+        public event Action? OnFlagBreak;
 
         public GameManagementService()
         {
@@ -133,10 +134,10 @@ namespace calvarina.Services
             return await _api.ToggleReadyAsync(PlayerId);
         }
 
-        public async Task<bool> ReportScoreAsync(int amount)
+        public async Task<bool> ReportScoreAsync(int amount, string flagUid = "")
         {
             if (_api == null || !IsRegistered) return false;
-            return await _api.ReportScoreAsync(PlayerId, amount);
+            return await _api.ReportScoreAsync(PlayerId, amount, flagUid);
         }
 
         public async Task<GameResultsResponse?> GetResultsAsync()
@@ -155,6 +156,12 @@ namespace calvarina.Services
         {
             if (_api == null || !IsRegistered) return new DefuseResponse { Success = false, Reason = "not_connected" };
             return await _api.DefuseBombAsync(PlayerId, code);
+        }
+
+        public async Task<DefuseResponse> SubmitFlagCodeAsync(string code)
+        {
+            if (_api == null || !IsRegistered) return new DefuseResponse { Success = false, Reason = "not_connected" };
+            return await _api.SubmitFlagCodeAsync(PlayerId, code);
         }
 
         public async Task<bool> EmergencyStopAsync()
@@ -219,6 +226,8 @@ namespace calvarina.Services
                 OnGameStarted?.Invoke();
             else if (status.Status == "results")
                 OnResultsReady?.Invoke();
+            else if (status.Status == "break")
+                OnFlagBreak?.Invoke();
         }
 
         private void HandlePlayers(List<Player> players)
