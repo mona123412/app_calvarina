@@ -51,5 +51,42 @@ namespace ApiKit.Models
 
         [JsonPropertyName("end_reason")]
         public string EndReason { get; set; } = "";
+
+        // Cattura Bandiera settings
+        [JsonPropertyName("flag_use_nfc")]
+        public bool FlagUseNfc { get; set; }
+
+        [JsonPropertyName("flag_type")]
+        public string FlagType { get; set; } = "statica";
+
+        [JsonPropertyName("flag_target")]
+        public int FlagTarget { get; set; }
+
+        [JsonPropertyName("flag_stop_on_capture")]
+        public bool FlagStopOnCapture { get; set; }
+
+        [JsonPropertyName("flag_end_on_all")]
+        public bool FlagEndOnAll { get; set; }
+
+        [JsonPropertyName("flag_reset_on_capture")]
+        public bool FlagResetOnCapture { get; set; }
+
+        // Flag ownership (runtime, catturabandiera)
+        [JsonPropertyName("flag_version")]
+        public int FlagVersion { get; set; }
+
+        [JsonPropertyName("flag_ownership")]
+        public Dictionary<string, int>? FlagOwnership { get; set; }
+
+        // Card version for sync
+        [JsonPropertyName("card_version")]
+        public int CardVersion { get; set; }
+
+        // Page access settings
+        [JsonPropertyName("open_pages_from_lobby")]
+        public bool OpenPagesFromLobby { get; set; }
+
+        [JsonPropertyName("open_pages_from_dashboard")]
+        public bool OpenPagesFromDashboard { get; set; }
     }
 }

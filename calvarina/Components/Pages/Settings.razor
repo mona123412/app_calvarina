@@ -192,6 +192,83 @@
             </div>
         </div>
 
+        <!-- ═══ SEZIONE: Cattura Bandiera ═══ -->
+        <div class="settings-section glass-card-settings">
+            <div class="section-title-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="section-icon">
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                    <line x1="4" y1="22" x2="4" y2="15"></line>
+                </svg>
+                <h2>Cattura Bandiera</h2>
+            </div>
+            <p class="section-desc">Impostazioni per la modalità Cattura Bandiera.</p>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Usa NFC per catturare</span>
+                    <span class="setting-desc">Abilita la lettura NFC per catturare bandiere</span>
+                </div>
+                <button class="theme-switch @(flagUseNfc ? "active" : "")" @onclick="() => flagUseNfc = !flagUseNfc">
+                    <div class="switch-handle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="switch-icon">
+                            @if (flagUseNfc)
+                            {
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            }
+                            else
+                            {
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            }
+                        </svg>
+                    </div>
+                </button>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Tipo Bandiere</span>
+                    <span class="setting-desc">Come sono distribuite le bandiere</span>
+                </div>
+                <select class="modern-select" @bind="flagType">
+                    <option value="statica">Statica (bandiere fisse)</option>
+                    <option value="sparsa">Sparsa (bandiere sparse)</option>
+                    <option value="dinamica">Dinamica (bandiere si spostano)</option>
+                </select>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Obiettivo bandiere</span>
+                    <span class="setting-desc">Quante bandiere catturare per vincere</span>
+                </div>
+                <input type="number" class="modern-input-small" min="1" max="100"
+                       @bind="flagTarget" @bind:event="oninput" style="width: 70px; text-align: center;" />
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">Stop alla cattura</span>
+                    <span class="setting-desc">Il gioco termina quando una squadra cattura tutte le bandiere</span>
+                </div>
+                <button class="theme-switch @(flagStopOnCapture ? "active" : "")" @onclick="() => flagStopOnCapture = !flagStopOnCapture">
+                    <div class="switch-handle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="switch-icon">
+                            @if (flagStopOnCapture)
+                            {
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            }
+                            else
+                            {
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            }
+                        </svg>
+                    </div>
+                </button>
+            </div>
+        </div>
+
     </div>
 </div>
 
@@ -489,6 +566,19 @@
     }
     .theme-switch.active .switch-handle { transform: translateX(24px); color: #3b82f6; }
     .switch-icon { width: 14px; height: 14px; }
+
+    .modern-select {
+        background: rgba(15,23,42,0.5);
+        border: 1px solid rgba(255,255,255,0.12);
+        border-radius: 8px;
+        padding: 0.5rem 0.8rem;
+        color: white;
+        font-size: 0.85rem;
+        font-family: inherit;
+        cursor: pointer;
+    }
+    .light-theme .modern-select { background: rgba(255,255,255,0.8); border-color: rgba(0,0,0,0.15); color: #0f172a; }
+    .modern-select:focus { outline: none; border-color: var(--primary-color); }
 </style>
 
 @code {
@@ -499,15 +589,34 @@
     private bool soundEnabled;
     private List<VirtualCard> virtualCards = new();
 
+    // Cattura Bandiera settings
+    private bool flagUseNfc = true;
+    private string flagType = "statica";
+    private int flagTarget = 5;
+    private bool flagStopOnCapture = true;
+
     protected override void OnInitialized()
     {
         virtualCards = AppSettings.GetCards();
         soundEnabled = AppSettings.SoundEnabled;
+
+        // Load catturabandiera settings
+        flagUseNfc = Preferences.Get("FlagUseNfc", true);
+        flagType = Preferences.Get("FlagType", "statica");
+        flagTarget = Preferences.Get("FlagTarget", 5);
+        flagStopOnCapture = Preferences.Get("FlagStopOnCapture", true);
     }
 
     private async Task GoBack()
     {
         await AppSettings.PlaySound(JS, "SoundService.click");
+
+        // Save catturabandiera settings
+        Preferences.Set("FlagUseNfc", flagUseNfc);
+        Preferences.Set("FlagType", flagType);
+        Preferences.Set("FlagTarget", flagTarget);
+        Preferences.Set("FlagStopOnCapture", flagStopOnCapture);
+
         NavManager.NavigateTo("/", replace: true);
     }
 

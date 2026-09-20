@@ -60,6 +60,8 @@ namespace calvarina
 
         private void PlaySequence()
         {
+            if (_rifle == null) { LaunchMain(); return; }
+
             // 1) Giro di 360° del fucile (~0.8s)
             var spin = ObjectAnimator.OfFloat(_rifle, "rotation", 0f, 360f);
             spin.SetDuration(800);
@@ -69,7 +71,7 @@ namespace calvarina
             {
                 // 2) Al termine della rotazione: sparo + suono + lampo
                 PlayGunshot();
-                _muzzle!.Visibility = ViewStates.Visible;
+                if (_muzzle != null) _muzzle.Visibility = ViewStates.Visible;
 
                 // 3) Recoil (scuotimento) breve
                 var recoil = ObjectAnimator.OfFloat(_rifle, "rotation", 360f, 350f, 375f, 360f);
@@ -82,7 +84,7 @@ namespace calvarina
 
                 _handler.PostDelayed(() =>
                 {
-                    _muzzle.Visibility = ViewStates.Gone;
+                    if (_muzzle != null) _muzzle.Visibility = ViewStates.Gone;
                     ShowHole();
                 }, 160);
             }, 800);

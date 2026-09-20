@@ -248,6 +248,60 @@ namespace ApiKit
             }
         }
 
+        // ── Card Management ──
+
+        public async Task<CardsResponse?> GetCardsAsync()
+        {
+            try
+            {
+                return await _http.GetFromJsonAsync<CardsResponse>("/api/admin/cards", JsonOpts);
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return null;
+            }
+        }
+
+        public async Task<bool> ValidateNfcCardAsync(string uid, int team)
+        {
+            try
+            {
+                var req = new { uid, team };
+                var resp = await _http.PostAsJsonAsync("/api/nfc/validate", req, JsonOpts);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var body = await resp.Content.ReadFromJsonAsync<NfcValidateResponse>(JsonOpts);
+                    return body?.Valid ?? false;
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
+
+        public async Task<FlagScanResponse?> ScanFlagAsync(int playerId, string cardId)
+        {
+            try
+            {
+                var req = new { player_id = playerId, card_id = cardId };
+                var resp = await _http.PostAsJsonAsync("/api/flag/scan", req, JsonOpts);
+                if (resp.IsSuccessStatusCode)
+                {
+                    return await resp.Content.ReadFromJsonAsync<FlagScanResponse>(JsonOpts);
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return null;
+            }
+        }
+
         public void StartPolling()
         {
             if (_pollingCts != null) return;

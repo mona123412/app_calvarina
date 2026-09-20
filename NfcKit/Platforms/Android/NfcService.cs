@@ -103,6 +103,8 @@ public class NfcService : INfcService
         }
 
         var idBytes = tag.GetId();
+        // Reverse byte order so UID matches what most readers show (e.g. E0040100872C5EC9)
+        if (idBytes != null) Array.Reverse(idBytes);
         var hardwareUid = idBytes != null ? BitConverter.ToString(idBytes).Replace("-", "") : "";
 
         string? decodedText = TryReadAsEmulatedCard(tag) ?? TryReadAsPhysicalNdef(tag);

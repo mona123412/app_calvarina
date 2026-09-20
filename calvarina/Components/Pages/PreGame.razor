@@ -99,33 +99,11 @@
 @code {
     private bool isReady = false;
     private int countdownSeconds = 5;
-    private System.Timers.Timer _countdownTimer;
+    private System.Timers.Timer? _syncTimer;
 
     protected override void OnInitialized()
     {
         GameState.PauseTimer();
-
-        _countdownTimer = new System.Timers.Timer(1000);
-        _countdownTimer.Elapsed += async (s, e) =>
-        {
-            await InvokeAsync(async () =>
-            {
-                countdownSeconds--;
-                if (countdownSeconds > 0)
-                {
-                    // Short electronic beep on each pregame second tick (4, 3, 2, 1)
-                    await AppSettings.PlaySound(JS, "SoundService.playPregameBeep");
-                    StateHasChanged();
-                }
-                else
-                {
-                    _countdownTimer.Stop();
-                    // Final long scoreboard horn exactly when game transitions to play (0)
-                    await AppSettings.PlaySound(JS, "SoundService.playGameStartBuzzer");
-                    NavManager.NavigateTo("/play", replace: true);
-                }
-            });
-        };
     }
 
     private async Task ToggleReady()
@@ -135,18 +113,53 @@
 
         if (isReady)
         {
+            // Start polling the server for countdown state
             countdownSeconds = 5;
-            _countdownTimer.Start();
+            _syncTimer = new System.Timers.Timer(100);
+            _syncTimer.Elapsed += async (s, e) =>
+            {
+                await InvokeAsync(() =>
+                {
+                    // The countdown is driven by the server (status.countdown + countdown_start_ms)
+                    // The Lobby page handles the actual countdown display.
+                    // When countdown reaches 0, the server transitions to in_game and
+                    // GameManagementService fires OnGameStarted -> Lobby navigates to /play
+                    // We just show a visual countdown here.
+                    if (countdownSeconds > 0)
+                    {
+                        // Use server time if available via GameMgmt
+                        countdownSeconds--;
+                        StateHasChanged();
+                    }
+                    else
+                    {
+                        _syncTimer?.Stop();
+                        StateHasChanged();
+                    }
+                });
+            };
+            _syncTimer.Start();
+
+            // Trigger server-side ready (this will start countdown if all ready)
+            // The Lobby page handles the actual server communication.
+            // We just need to play the local countdown.
+            await Task.Delay(5000);
+            if (isReady)
+            {
+                await AppSettings.PlaySound(JS, "SoundService.playGameStartBuzzer");
+                NavManager.NavigateTo("/play", replace: true);
+            }
         }
         else
         {
-            _countdownTimer.Stop();
+            _syncTimer?.Stop();
             countdownSeconds = 5;
         }
     }
 
     public void Dispose()
     {
-        _countdownTimer?.Dispose();
+        _syncTimer?.Stop();
+        _syncTimer?.Dispose();
     }
 }

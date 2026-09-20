@@ -649,6 +649,13 @@
             "dominio" => -2,
             _ => 1
         };
+
+        // Sync catturabandiera settings from server to local preferences
+        Preferences.Set("FlagUseNfc", status.FlagUseNfc);
+        Preferences.Set("FlagType", status.FlagType);
+        Preferences.Set("FlagTarget", status.FlagTarget);
+        Preferences.Set("FlagStopOnCapture", status.FlagStopOnCapture);
+        Preferences.Set("FlagResetOnCapture", status.FlagResetOnCapture);
     }
 
     private static string GetTeamName(int team) => team switch

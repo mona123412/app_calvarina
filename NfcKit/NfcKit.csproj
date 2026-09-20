@@ -13,11 +13,8 @@
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
 	</PropertyGroup>
 
-	<!--
-		Nota: UseMaui+SingleProject sono impostati anche se la libreria non ha UI.
-		Servono solo per far funzionare l'auto-merge delle cartelle Platforms/*
-		(AndroidManifest.xml, Resources, partial class per piattaforma) esattamente
-		come in un progetto MAUI Class Library "ufficiale". Non c'è XAML qui dentro.
-	-->
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+	</ItemGroup>
 
 </Project>
