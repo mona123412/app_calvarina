@@ -6,7 +6,7 @@
         - Su Android 12+ imposta anche gli attributi del system splash (sfondo arancione
           + icona = fucile nero), così il passaggio al nostro SplashActivity è continuo.
     -->
-    <style name="CalvarinaSplashTheme" parent="android:Theme.Material.NoActionBar">
+    <style name="CalvarinaSplashTheme" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/splashOrange</item>
         <item name="android:windowSplashScreenBackground">@color/splashOrange</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_rifle_black</item>

@@ -1,11 +1,16 @@
+using System.Linq;
+using System.Diagnostics;
 using ApiKit;
 using ApiKit.Models;
+using calvarina.Models;
+using calvarina.Services;
 
 namespace calvarina.Services
 {
     public class GameManagementService : IDisposable
     {
         private readonly ApiConfig _config;
+        private readonly SettingsService _settings;
         private ApiClientService? _api;
         private System.Timers.Timer? _heartbeatTimer;
 
@@ -26,26 +31,72 @@ namespace calvarina.Services
         public event Action? OnGameStarted;
         public event Action? OnResultsReady;
 
-        public GameManagementService()
+        private int _lastCardVersion = -1;
+        private int _lastFetchCardsVersion = -1;
+
+public GameManagementService(SettingsService settings)
+    {
+        _settings = settings;
+        _config = new ApiConfig();
+#if DEBUG
+        DebugLog.Info(nameof(GameManagementService), "Initialized");
+#endif
+    }
+
+    public async Task<bool> ConnectAsync(string serverIp)
+    {
+#if DEBUG
+        using var _ = DebugLog.Scope(nameof(ConnectAsync), $"serverIp={serverIp}");
+#endif
+        _api?.Dispose();
+        _config.BaseUrl = BuildBaseUrl(serverIp);
+        _api = new ApiClientService(_config);
+
+        _api.OnStatusReceived += HandleStatus;
+        _api.OnPlayersReceived += HandlePlayers;
+        _api.OnError += HandleError;
+        _api.OnConnectionLost += HandleConnectionLost;
+
+        IsConnected = await _api.TestConnectionAsync();
+#if DEBUG
+        DebugLog.Info(nameof(ConnectAsync), $"TestConnectionAsync => {IsConnected}");
+#endif
+        OnStateChanged?.Invoke();
+
+        // Try restore session first
+        if (TryRestoreSession())
         {
-            _config = new ApiConfig();
+#if DEBUG
+            DebugLog.Info(nameof(ConnectAsync), $"TryRestoreSession => true (PlayerId={PlayerId})");
+#endif
+            // Validate saved player ID with server
+            if (await ValidateSavedPlayerAsync())
+            {
+                _api.StartPolling();
+                StartHeartbeat();
+                OnStateChanged?.Invoke();
+#if DEBUG
+                DebugLog.Info(nameof(ConnectAsync), "Session restored and validated");
+#endif
+                return true;
+            }
+            // Invalid player ID, fall through to fresh registration
+#if DEBUG
+            DebugLog.Warn(nameof(ConnectAsync), "Session invalid, will need fresh registration");
+#endif
+        }
+        else
+        {
+#if DEBUG
+            DebugLog.Info(nameof(ConnectAsync), "TryRestoreSession => false, fresh registration needed");
+#endif
         }
 
-        public async Task<bool> ConnectAsync(string serverIp)
-        {
-            _api?.Dispose();
-            _config.BaseUrl = BuildBaseUrl(serverIp);
-            _api = new ApiClientService(_config);
-
-            _api.OnStatusReceived += HandleStatus;
-            _api.OnPlayersReceived += HandlePlayers;
-            _api.OnError += HandleError;
-            _api.OnConnectionLost += HandleConnectionLost;
-
-            IsConnected = await _api.TestConnectionAsync();
-            OnStateChanged?.Invoke();
-            return IsConnected;
-        }
+#if DEBUG
+        DebugLog.Info(nameof(ConnectAsync), $"Returning IsConnected={IsConnected}");
+#endif
+        return IsConnected;
+    }
 
         // Normalizza l'indirizzo immesso dall'utente in una URL base completa.
         // Se l'utente inserisce solo l'IP senza porta, usa la porta di default del server (5000).
@@ -117,14 +168,41 @@ namespace calvarina.Services
             var savedIp = Preferences.Get("server_ip", "");
             if (string.IsNullOrEmpty(savedIp)) return false;
 
-            var ok = await ConnectAsync(savedIp);
-            if (ok && IsRegistered)
+            return await ConnectAsync(savedIp);
+        }
+
+        private async Task<bool> ValidateSavedPlayerAsync()
+        {
+#if DEBUG
+            using var _ = DebugLog.Scope(nameof(ValidateSavedPlayerAsync), $"PlayerId={PlayerId}");
+#endif
+            if (!IsRegistered || _api == null)
             {
-                _api?.StartPolling();
-                StartHeartbeat();
+#if DEBUG
+                DebugLog.Warn(nameof(ValidateSavedPlayerAsync), "Not registered or API null");
+#endif
+                return false;
             }
-            OnStateChanged?.Invoke();
-            return ok;
+
+            var result = await _api.ValidatePlayerAsync(PlayerId);
+#if DEBUG
+            DebugLog.Info(nameof(ValidateSavedPlayerAsync), $"ValidatePlayerAsync => valid={result?.Valid}, name={result?.Name}");
+#endif
+            if (result == null || !result.Valid)
+            {
+                // Player ID not valid on server, clear and re-register
+#if DEBUG
+                DebugLog.Warn(nameof(ValidateSavedPlayerAsync), "Player not valid on server, clearing preferences");
+#endif
+                Preferences.Remove("player_id");
+                Preferences.Remove("player_name");
+                Preferences.Remove("player_team");
+                PlayerId = -1;
+                PlayerName = "";
+                PlayerTeam = 0;
+                return false;
+            }
+            return true;
         }
 
         public async Task<bool> ToggleReadyAsync()
@@ -155,6 +233,12 @@ namespace calvarina.Services
         {
             if (_api == null || !IsRegistered) return new DefuseResponse { Success = false, Reason = "not_connected" };
             return await _api.DefuseBombAsync(PlayerId, code);
+        }
+
+        public async Task<CardRegisterResponse?> RegisterScannedCardAsync(int playerId, string playerName, string uid)
+        {
+            if (_api == null || !IsRegistered) return null;
+            return await _api.RegisterScannedCardAsync(playerId, playerName, uid);
         }
 
         public async Task<bool> EmergencyStopAsync()
@@ -210,10 +294,56 @@ namespace calvarina.Services
             _heartbeatTimer = null;
         }
 
-        private void HandleStatus(GameStatus status)
+        private async void HandleStatus(GameStatus status)
         {
             CurrentStatus = status;
             OnStatusUpdated?.Invoke(status);
+
+            // Sync cards if version changed
+            if (status.CardVersion > 0 && status.CardVersion != _lastCardVersion)
+            {
+                _lastCardVersion = status.CardVersion;
+                if (_api != null)
+                {
+                    try
+                    {
+                        var cardsResponse = await _api.GetCardsAsync();
+                        if (cardsResponse?.Cards != null)
+                        {
+                            var virtualCards = cardsResponse.Cards.Select(c => new VirtualCard
+                            {
+                                Name = c.Name,
+                                Id = c.Id,
+                                Team = c.Team
+                            }).ToList();
+                            _settings.SaveCards(virtualCards);
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            // Sync local cards to server if requested
+            if (status.FetchCardsVersion > 0 && status.FetchCardsVersion != _lastFetchCardsVersion)
+            {
+                _lastFetchCardsVersion = status.FetchCardsVersion;
+                if (_api != null && PlayerId >= 0)
+                {
+                    try
+                    {
+                        var localCards = _settings.GetCards();
+                        var dtos = localCards.Select(c => new NfcCardDto
+                        {
+                            Id = c.Id,
+                            Name = c.Name,
+                            Team = c.Team
+                        }).ToList();
+                        
+                        _ = _api.SyncPlayerCardsAsync(PlayerId, dtos);
+                    }
+                    catch { }
+                }
+            }
 
             if (status.Status == "in_game")
                 OnGameStarted?.Invoke();

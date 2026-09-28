@@ -1,0 +1,6 @@
+@CalvarinServer_HostAddress = http://localhost:5152
+
+GET {{CalvarinServer_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

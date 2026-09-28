@@ -82,6 +82,9 @@ namespace ApiKit.Models
         [JsonPropertyName("card_version")]
         public int CardVersion { get; set; }
 
+        [JsonPropertyName("fetch_cards_version")]
+        public int FetchCardsVersion { get; set; }
+
         // Page access settings
         [JsonPropertyName("open_pages_from_lobby")]
         public bool OpenPagesFromLobby { get; set; }

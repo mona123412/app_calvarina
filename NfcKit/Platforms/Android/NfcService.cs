@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Android.Nfc;
 using Android.Nfc.Tech;
+using Android.Util;
 using NfcKit.Internal;
 
 namespace NfcKit;
@@ -51,6 +52,9 @@ public class NfcService : INfcService
 
         _adapter.EnableForegroundDispatch(_activity, pendingIntent, null, null);
         IsListening = true;
+#if DEBUG
+        Log.Debug("NfcService", "StartListening: foreground dispatch enabled");
+#endif
     }
 
     public void StopListening()
@@ -60,6 +64,9 @@ public class NfcService : INfcService
             _adapter?.DisableForegroundDispatch(_activity);
         }
         IsListening = false;
+#if DEBUG
+        Log.Debug("NfcService", "StopListening: foreground dispatch disabled");
+#endif
     }
 
     public void OpenNfcSettings()
@@ -89,29 +96,61 @@ public class NfcService : INfcService
     /// <summary>Va chiamato dalla MainActivity in OnNewIntent, passando l'Intent ricevuto.</summary>
     public void HandleIntent(Intent intent)
     {
+#if DEBUG
+        Log.Debug("NfcService", $"HandleIntent: action={intent.Action}, hasExtras={intent.Extras != null}");
+#endif
         if (intent.Action != NfcAdapter.ActionTechDiscovered &&
             intent.Action != NfcAdapter.ActionTagDiscovered &&
             intent.Action != NfcAdapter.ActionNdefDiscovered)
         {
+#if DEBUG
+            Log.Debug("NfcService", $"HandleIntent: ignored action={intent.Action}");
+#endif
             return;
         }
 
         var tag = intent.GetParcelableExtra(NfcAdapter.ExtraTag) as Tag;
         if (tag == null)
         {
+#if DEBUG
+            Log.Debug("NfcService", "HandleIntent: tag is null");
+#endif
             return;
         }
+
+#if DEBUG
+        var techList = tag.GetTechList();
+        Log.Debug("NfcService", $"HandleIntent: tag technologies={string.Join(",", techList)}");
+#endif
 
         var idBytes = tag.GetId();
         // Reverse byte order so UID matches what most readers show (e.g. E0040100872C5EC9)
         if (idBytes != null) Array.Reverse(idBytes);
         var hardwareUid = idBytes != null ? BitConverter.ToString(idBytes).Replace("-", "") : "";
 
+#if DEBUG
+        Log.Debug("NfcService", $"HandleIntent: hardwareUid={hardwareUid}");
+#endif
+
         string? decodedText = TryReadAsEmulatedCard(tag) ?? TryReadAsPhysicalNdef(tag);
+#if DEBUG
+        Log.Debug("NfcService", $"HandleIntent: decodedText={decodedText ?? "null"}");
+#endif
         var finalUid = decodedText ?? hardwareUid;
 
         if (!string.IsNullOrEmpty(finalUid))
+        {
+#if DEBUG
+            Log.Debug("NfcService", $"HandleIntent: firing TagDetected with UID={finalUid}");
+#endif
             TagDetected?.Invoke(this, new NfcTagEventArgs { Uid = finalUid.Trim().ToUpperInvariant() });
+        }
+#if DEBUG
+        else
+        {
+            Log.Debug("NfcService", "HandleIntent: finalUid is empty, not firing event");
+        }
+#endif
     }
 
     // PRIORITÀ 1: il tag è un telefono che emula una carta via HCE? Lo interroghiamo via ISO-DEP/APDU.

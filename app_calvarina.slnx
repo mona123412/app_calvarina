@@ -3,5 +3,6 @@
   <Project Path="calvarina/calvarina.csproj">
     <Deploy Solution="Debug|*" />
   </Project>
+  <Project Path="CalvarinServer/CalvarinServer.csproj" />
   <Project Path="NfcKit/NfcKit.csproj" />
 </Solution>

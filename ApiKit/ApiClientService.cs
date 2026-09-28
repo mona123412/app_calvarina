@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using ApiKit.Models;
 
 namespace ApiKit
@@ -14,6 +16,10 @@ namespace ApiKit
         public event Action<List<Player>>? OnPlayersReceived;
         public event Action<Exception>? OnError;
         public event Action? OnConnectionLost;
+
+        // Player command events (kick & cards pull)
+        public event Action<int>? OnKickPlayerCommand;
+        public event Action<List<NfcCardDto>>? OnCardsRequested;
 
         private static readonly JsonSerializerOptions JsonOpts = new()
         {
@@ -35,14 +41,30 @@ namespace ApiKit
             _http.BaseAddress = new Uri(baseUrl);
         }
 
+        [Conditional("DEBUG")]
+        private static void DLog(string level, string method, string message)
+        {
+            Debug.WriteLine($"[{level}] {method} | {message}");
+        }
+
+        [Conditional("DEBUG")]
+        private static void DError(string method, string message, Exception ex)
+        {
+            Debug.WriteLine($"[ERROR] {method} | {message} | EX: {ex.Message}");
+        }
+
         public async Task<GameStatus?> GetStatusAsync()
         {
+            LogDebug(nameof(GetStatusAsync), "request");
             try
             {
-                return await _http.GetFromJsonAsync<GameStatus>("/api/status", JsonOpts);
+                var result = await _http.GetFromJsonAsync<GameStatus>("/api/status", JsonOpts);
+                LogDebug(nameof(GetStatusAsync), result != null ? $"status={result.Status}, mode={result.Mode}, card_version={result.CardVersion}" : "NULL response");
+                return result;
             }
             catch (Exception ex)
             {
+                LogError(nameof(GetStatusAsync), "Exception", ex);
                 OnError?.Invoke(ex);
                 return null;
             }
@@ -50,13 +72,17 @@ namespace ApiKit
 
         public async Task<List<Player>?> GetPlayersAsync()
         {
+            LogDebug(nameof(GetPlayersAsync), "request");
             try
             {
                 var resp = await _http.GetFromJsonAsync<PlayersResponse>("/api/players", JsonOpts);
-                return resp?.Players;
+                var players = resp?.Players;
+                LogDebug(nameof(GetPlayersAsync), $"players={players?.Count ?? 0}");
+                return players;
             }
             catch (Exception ex)
             {
+                LogError(nameof(GetPlayersAsync), "Exception", ex);
                 OnError?.Invoke(ex);
                 return null;
             }
@@ -86,7 +112,7 @@ namespace ApiKit
             catch (Exception ex)
             {
                 OnError?.Invoke(ex);
-                return new RegisterResult { Success = false, Error = ex.Message };
+                return new RegisterResult { Success = false, Error = "Errore di connessione." };
             }
         }
 
@@ -96,57 +122,16 @@ namespace ApiKit
             {
                 var req = new PlayerActionRequest { PlayerId = playerId };
                 var resp = await _http.PostAsJsonAsync("/api/ready", req, JsonOpts);
-                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
-                return body?.Success ?? false;
+                if (resp.IsSuccessStatusCode)
+                {
+                    var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                    return body?.Success ?? false;
+                }
+                return false;
             }
             catch (Exception ex)
             {
                 OnError?.Invoke(ex);
-                return false;
-            }
-        }
-
-        public async Task<bool> SendHeartbeatAsync(int playerId)
-        {
-            try
-            {
-                var req = new PlayerActionRequest { PlayerId = playerId };
-                var resp = await _http.PostAsJsonAsync("/api/heartbeat", req, JsonOpts);
-                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
-                return body?.Success ?? false;
-            }
-            catch (Exception ex)
-            {
-                OnError?.Invoke(ex);
-                return false;
-            }
-        }
-
-        public async Task<bool> LeaveAsync(int playerId)
-        {
-            try
-            {
-                var req = new PlayerActionRequest { PlayerId = playerId };
-                var resp = await _http.PostAsJsonAsync("/api/leave", req, JsonOpts);
-                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
-                return body?.Success ?? false;
-            }
-            catch (Exception ex)
-            {
-                OnError?.Invoke(ex);
-                return false;
-            }
-        }
-
-        public async Task<bool> TestConnectionAsync()
-        {
-            try
-            {
-                var resp = await _http.GetAsync("/api/status");
-                return resp.IsSuccessStatusCode;
-            }
-            catch
-            {
                 return false;
             }
         }
@@ -157,8 +142,12 @@ namespace ApiKit
             {
                 var req = new ScoreRequest { PlayerId = playerId, Amount = amount };
                 var resp = await _http.PostAsJsonAsync("/api/score", req, JsonOpts);
-                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
-                return body?.Success ?? false;
+                if (resp.IsSuccessStatusCode)
+                {
+                    var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                    return body?.Success ?? false;
+                }
+                return false;
             }
             catch (Exception ex)
             {
@@ -185,9 +174,13 @@ namespace ApiKit
             try
             {
                 var req = new ClaimDominioRequest { PlayerId = playerId, Team = team };
-                var resp = await _http.PostAsJsonAsync("/api/dominio/claim", req, JsonOpts);
-                var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
-                return body?.Success ?? false;
+                var resp = await _http.PostAsJsonAsync("/api/dominio", req, JsonOpts);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var body = await resp.Content.ReadFromJsonAsync<ApiResponse>(JsonOpts);
+                    return body?.Success ?? false;
+                }
+                return false;
             }
             catch (Exception ex)
             {
@@ -198,25 +191,20 @@ namespace ApiKit
 
         public async Task<DefuseResponse> DefuseBombAsync(int playerId, string code)
         {
-            var result = new DefuseResponse { Success = false, Reason = "not_active" };
             try
             {
                 var req = new DefuseRequest { PlayerId = playerId, Code = code };
-                var resp = await _http.PostAsJsonAsync("/api/bomb/defuse", req, JsonOpts);
+                var resp = await _http.PostAsJsonAsync("/api/defuse", req, JsonOpts);
                 if (resp.IsSuccessStatusCode)
                 {
-                    result.Success = true;
-                    return result;
+                    return await resp.Content.ReadFromJsonAsync<DefuseResponse>(JsonOpts);
                 }
-                try { result = await resp.Content.ReadFromJsonAsync<DefuseResponse>(JsonOpts) ?? result; }
-                catch { }
-                return result;
+                return new DefuseResponse { Success = false, Reason = "not_active" };
             }
             catch (Exception ex)
             {
                 OnError?.Invoke(ex);
-                result.Reason = "network";
-                return result;
+                return new DefuseResponse { Success = false, Reason = "error" };
             }
         }
 
@@ -224,8 +212,8 @@ namespace ApiKit
         {
             try
             {
-                await _http.PostAsync("/api/admin/stop", null);
-                return true;
+                var resp = await _http.PostAsJsonAsync("/api/admin/stop", new { });
+                return resp.IsSuccessStatusCode;
             }
             catch (Exception ex)
             {
@@ -238,8 +226,8 @@ namespace ApiKit
         {
             try
             {
-                await _http.PostAsync("/api/admin/results_ok", null);
-                return true;
+                var resp = await _http.PostAsJsonAsync("/api/admin/results_ok", new { });
+                return resp.IsSuccessStatusCode;
             }
             catch (Exception ex)
             {
@@ -248,7 +236,20 @@ namespace ApiKit
             }
         }
 
-        // ── Card Management ──
+        public async Task<bool> LeaveAsync(int playerId)
+        {
+            try
+            {
+                var req = new PlayerActionRequest { PlayerId = playerId };
+                var resp = await _http.PostAsJsonAsync("/api/leave", req, JsonOpts);
+                return resp.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
 
         public async Task<CardsResponse?> GetCardsAsync()
         {
@@ -283,20 +284,49 @@ namespace ApiKit
             }
         }
 
-        public async Task<FlagScanResponse?> ScanFlagAsync(int playerId, string cardId)
+        public async Task<CardRegisterResponse?> RegisterScannedCardAsync(int playerId, string playerName, string uid)
         {
+            LogDebug(nameof(RegisterScannedCardAsync), $"playerId={playerId}, uid={uid}");
             try
             {
-                var req = new { player_id = playerId, card_id = cardId };
-                var resp = await _http.PostAsJsonAsync("/api/flag/scan", req, JsonOpts);
+                var req = new { player_id = playerId, player_name = playerName, uid = uid };
+                var resp = await _http.PostAsJsonAsync("/api/cards/scan", req, JsonOpts);
                 if (resp.IsSuccessStatusCode)
                 {
-                    return await resp.Content.ReadFromJsonAsync<FlagScanResponse>(JsonOpts);
+                    var result = await resp.Content.ReadFromJsonAsync<CardRegisterResponse>(JsonOpts);
+                    LogDebug(nameof(RegisterScannedCardAsync), $"result: success={result?.Success}, msg={result?.Message}");
+                    return result;
                 }
+                LogWarn(nameof(RegisterScannedCardAsync), $"HTTP {(int)resp.StatusCode}");
                 return null;
             }
             catch (Exception ex)
             {
+                LogError(nameof(RegisterScannedCardAsync), "Exception", ex);
+                OnError?.Invoke(ex);
+                return null;
+            }
+        }
+
+        public async Task<PlayerValidateResponse?> ValidatePlayerAsync(int playerId)
+        {
+            LogDebug(nameof(ValidatePlayerAsync), $"playerId={playerId}");
+            try
+            {
+                var req = new { player_id = playerId };
+                var resp = await _http.PostAsJsonAsync("/api/player/validate", req, JsonOpts);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var result = await resp.Content.ReadFromJsonAsync<PlayerValidateResponse>(JsonOpts);
+                    LogDebug(nameof(ValidatePlayerAsync), $"result: valid={result?.Valid}, name={result?.Name}");
+                    return result;
+                }
+                LogWarn(nameof(ValidatePlayerAsync), $"HTTP {(int)resp.StatusCode}");
+                return null;
+            }
+            catch (Exception ex)
+            {
+                LogError(nameof(ValidatePlayerAsync), "Exception", ex);
                 OnError?.Invoke(ex);
                 return null;
             }
@@ -323,17 +353,15 @@ namespace ApiKit
                         var players = await GetPlayersAsync();
                         if (players != null)
                             OnPlayersReceived?.Invoke(players);
+
+                        await Task.Delay(2000, token);
                     }
-                    catch (Exception ex) when (!token.IsCancellationRequested)
+                    catch (OperationCanceledException) { break; }
+                    catch (Exception ex)
                     {
                         OnError?.Invoke(ex);
+                        await Task.Delay(2000, token);
                     }
-
-                    try
-                    {
-                        await Task.Delay(_config.PollingIntervalMs, token);
-                    }
-                    catch (TaskCanceledException) { break; }
                 }
             }, token);
         }
@@ -341,13 +369,105 @@ namespace ApiKit
         public void StopPolling()
         {
             _pollingCts?.Cancel();
+            _pollingCts?.Dispose();
             _pollingCts = null;
+        }
+
+        public async Task<bool> SendHeartbeatAsync(int playerId)
+        {
+            try
+            {
+                var req = new PlayerActionRequest { PlayerId = playerId };
+                var resp = await _http.PostAsJsonAsync("/api/heartbeat", req, JsonOpts);
+                return resp.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
+
+        public async Task<bool> TestConnectionAsync()
+        {
+            try
+            {
+                var resp = await _http.GetAsync("/api/status");
+                return resp.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<PlayerCardsResponse?> GetPlayerCardsAsync(int playerId)
+        {
+            try
+            {
+                var resp = await _http.GetAsync($"/api/players/{playerId}/cards");
+                if (resp.IsSuccessStatusCode)
+                {
+                    return await resp.Content.ReadFromJsonAsync<PlayerCardsResponse>(JsonOpts);
+                }
+                return new PlayerCardsResponse { Success = false, Cards = new() };
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return new PlayerCardsResponse { Success = false, Cards = new() };
+            }
+        }
+
+        public async Task<bool> SyncPlayerCardsAsync(int playerId, List<NfcCardDto> cards)
+        {
+            try
+            {
+                var req = new { player_id = playerId, cards = cards };
+                var resp = await _http.PostAsJsonAsync("/api/cards/sync", req, JsonOpts);
+                return resp.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke(ex);
+                return false;
+            }
+        }
+
+        internal void TriggerKickPlayerCommand(int playerId)
+        {
+            OnKickPlayerCommand?.Invoke(playerId);
+        }
+
+        internal void TriggerCardsRequestCommand(List<NfcCardDto> cards)
+        {
+            OnCardsRequested?.Invoke(cards);
         }
 
         public void Dispose()
         {
             StopPolling();
             _http.Dispose();
+        }
+
+        // ── Debug helpers (zero overhead in Release via [Conditional]) ──
+
+        [Conditional("DEBUG")]
+        private static void LogDebug(string method, string message)
+        {
+            Debug.WriteLine($"[DEBUG] {method} | {message}");
+        }
+
+        [Conditional("DEBUG")]
+        private static void LogWarn(string method, string message)
+        {
+            Debug.WriteLine($"[WARN]  {method} | {message}");
+        }
+
+        [Conditional("DEBUG")]
+        private static void LogError(string method, string message, Exception? ex = null)
+        {
+            Debug.WriteLine($"[ERROR] {method} | {message}{(ex != null ? $" | EX: {ex.Message}" : "")}");
         }
     }
 }

@@ -6,6 +6,7 @@
 @inject SettingsService AppSettings
 @inject GameManagementService GameMgmt
 @inject INativeSoundPlayer NativeSound
+@using System.Diagnostics
 @implements IDisposable
 
 <div class="page-wrapper @(isFullColorMode ? "full-color " + DominioBgClass : "")" style="@(isFullColorMode ? $"background-color:{DominioBgColor};" : "")">
@@ -23,6 +24,11 @@
         </div>
 
         <div class="content-section">
+            @if (!string.IsNullOrEmpty(nfcFeedback))
+            {
+                <div class="nfc-feedback @(nfcFeedbackError ? "error" : "success") @(nfcFeedbackShow ? "show" : "") fade-in">@nfcFeedback</div>
+            }
+
             @if (GameState.Mode == "deathmatch")
             {
                 <div class="mode-info">
@@ -299,6 +305,33 @@
     .defuse-feedback.err { color: #fca5a5; }
     .defuse-feedback.ok { color: #6ee7b7; }
 
+    /* NFC Feedback */
+    .nfc-feedback {
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-align: center;
+        margin-bottom: 1rem;
+        opacity: 0;
+        transform: translateY(-10px);
+        transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .nfc-feedback.show {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    .nfc-feedback.success {
+        background: rgba(34, 197, 94, 0.15);
+        color: #4ade80;
+        border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .nfc-feedback.error {
+        background: rgba(239, 68, 68, 0.15);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
     /* Score */
     .score-display {
         display: flex;
@@ -452,6 +485,8 @@
     private string defuseFeedback = "";
     private bool defuseError = false;
     private bool flagUseNfc = true;
+    private string nfcFeedback = "";
+    private bool nfcFeedbackError = false;
 
     private int DominioTeam { get; set; }
     private string DominioTeamName => DominioTeam switch
@@ -516,9 +551,61 @@
 
     private void OnNfcTagDetected(object? sender, NfcKit.NfcTagEventArgs e)
     {
+#if DEBUG
+        Debug.WriteLine($"[Play.OnNfcTagDetected] UID={e.Uid}");
+#endif
         InvokeAsync(async () =>
         {
             var uid = e.Uid ?? "";
+            if (string.IsNullOrWhiteSpace(uid))
+            {
+#if DEBUG
+                Debug.WriteLine($"[Play.OnNfcTagDetected] Empty UID, ignoring");
+#endif
+                return;
+            }
+
+            if (!GameMgmt.IsRegistered)
+            {
+#if DEBUG
+                Debug.WriteLine($"[Play.OnNfcTagDetected] Not registered on server");
+#endif
+                nfcFeedback = "Non registrato sul server";
+                nfcFeedbackError = true;
+                nfcFeedbackShow = true;
+                StateHasChanged();
+                await Task.Delay(2000);
+                nfcFeedbackShow = false;
+                StateHasChanged();
+                return;
+            }
+
+            // 1. Register scanned card with server
+#if DEBUG
+            Debug.WriteLine($"[Play.OnNfcTagDetected] Calling RegisterScannedCardAsync playerId={GameMgmt.PlayerId} uid={uid}");
+#endif
+            var reg = await GameMgmt.RegisterScannedCardAsync(GameMgmt.PlayerId, GameMgmt.PlayerName, uid);
+#if DEBUG
+            Debug.WriteLine($"[Play.OnNfcTagDetected] RegisterScannedCardAsync result: success={reg?.Success}, msg={reg?.Message}");
+#endif
+            if (reg != null)
+            {
+                nfcFeedback = reg.Message;
+                nfcFeedbackError = !reg.Success;
+                StateHasChanged();
+                // Trigger animation
+                await Task.Delay(50);
+                nfcFeedbackShow = true;
+                StateHasChanged();
+                await Task.Delay(2000);
+                nfcFeedbackShow = false;
+                StateHasChanged();
+                await Task.Delay(300);
+                nfcFeedback = "";
+                StateHasChanged();
+            }
+
+            // 2. Check if authorized locally (for game logic)
             var authorizedCards = AppSettings.GetCards();
             bool isAuthorized = authorizedCards.Any(c => c.Id.Equals(uid, StringComparison.OrdinalIgnoreCase));
             bool isEmulator = !string.IsNullOrEmpty(AppSettings.ActiveCardId) && AppSettings.ActiveCardId.Equals(uid, StringComparison.OrdinalIgnoreCase);
@@ -533,6 +620,8 @@
             }
         });
     }
+
+    private bool nfcFeedbackShow = false;
 
     private async Task RecordDeath()
     {
