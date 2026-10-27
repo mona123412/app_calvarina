@@ -1,0 +1,85 @@
+@page "/join"
+@inherits SessionComponentBase
+@inject AppPreferences Preferences
+
+<div class="screen fade-in">
+    <div class="top-bar">
+        <BackButton Target="/connect" BeforeNavigate="Session.DisconnectAsync" />
+        <h1>Scegli la squadra</h1>
+    </div>
+
+    @if (View is { } view)
+    {
+        <div class="glass-card">
+            <h2>Squadra</h2>
+            <div class="team-grid">
+                @foreach (var team in view.Snapshot.Teams)
+                {
+                    <button class="team-option @(team.Id == _teamId ? "selected" : "")" style="--team-color:@team.Color"
+                            @onclick="() => _teamId = team.Id">@team.Name</button>
+                }
+            </div>
+        </div>
+
+        <div class="glass-card stack">
+            <div>
+                <label class="label" for="name">Nome del dispositivo</label>
+                <input id="name" class="input" maxlength="24" placeholder="es. Marco" @bind="_name" @bind:event="oninput" disabled="@_busy" />
+            </div>
+            @if (NameTaken(view))
+            {
+                <p class="error-text">Esiste già un dispositivo con questo nome.</p>
+            }
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <p class="error-text">@_error</p>
+            }
+            <button class="btn btn-primary" disabled="@(!CanJoin(view))" @onclick="JoinAsync">@(_busy ? "Ingresso..." : "Entra")</button>
+        </div>
+    }
+    else
+    {
+        <div class="glass-card center-text"><p class="muted">Non connesso.</p></div>
+    }
+</div>
+
+@code {
+    private int _teamId;
+    private string _name = "";
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Session.ServerUri == null) { Nav.NavigateTo("/connect", replace: true); return; }
+        _name = Preferences.LastDeviceName;
+        _teamId = Session.Snapshot?.Teams.FirstOrDefault(t => t.Name == Preferences.LastTeamName)?.Id ?? 0;
+    }
+
+    private bool NameTaken(SnapshotView view) =>
+        !string.IsNullOrWhiteSpace(_name)
+        && view.Snapshot.Devices.Any(d => string.Equals(d.Name, _name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private bool CanJoin(SnapshotView view) =>
+        !_busy && _teamId != 0 && !string.IsNullOrWhiteSpace(_name) && !NameTaken(view);
+
+    private async Task JoinAsync()
+    {
+        _busy = true;
+        _error = null;
+        // Stesso server di prima? Si prova a riprendere il proprio posto (utile dopo un riavvio dell'app).
+        var resume = Preferences.ResumeServer == Session.ServerUri?.ToString() ? Preferences.ResumeToken : null;
+        var outcome = await Session.JoinAsync(_name, _teamId, string.IsNullOrEmpty(resume) ? null : resume);
+        _busy = false;
+
+        if (!outcome.Ok)
+        {
+            _error = outcome.Error;
+            return;
+        }
+        Preferences.LastDeviceName = Session.DeviceName;
+        Preferences.LastTeamName = Session.MyTeam?.Name ?? "";
+        Nav.NavigateTo(FlowRoutes.Lobby, replace: true);
+    }
+}

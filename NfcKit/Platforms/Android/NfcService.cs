@@ -3,7 +3,7 @@ using Android.Content;
 using Android.Nfc;
 using Android.Nfc.Tech;
 using Android.Util;
-using NfcKit.Internal;
+using Calvarina.Nfc.Protocol;
 
 namespace NfcKit;
 
@@ -15,7 +15,7 @@ namespace NfcKit;
 /// (un telefono in emulazione HCE che risponde al nostro protocollo APDU), poi come tag
 /// NDEF fisico standard (una vera carta NFC).
 ///
-/// IMPORTANTE: a differenza di iOS, su Android questa classe non è autonoma: va collegata
+/// IMPORTANTE: questa classe non è autonoma: va collegata
 /// al ciclo di vita della MainActivity dell'app (3 chiamate, vedi README):
 ///   - Init(this) + StartListening() in OnResume
 ///   - StopListening() in OnPause
@@ -47,8 +47,9 @@ public class NfcService : INfcService
 
         var intent = new Intent(_activity, _activity.GetType()).AddFlags(ActivityFlags.SingleTop);
 
-        var pendingIntent = PendingIntent.GetActivity(
-            _activity, 0, intent, PendingIntentFlags.Mutable);
+        // Il foreground dispatch deve poter aggiungere i dati del tag all'intent: serve un PendingIntent mutabile.
+        var flags = OperatingSystem.IsAndroidVersionAtLeast(31) ? PendingIntentFlags.Mutable : 0;
+        var pendingIntent = PendingIntent.GetActivity(_activity, 0, intent, flags);
 
         _adapter.EnableForegroundDispatch(_activity, pendingIntent, null, null);
         IsListening = true;
@@ -109,7 +110,11 @@ public class NfcService : INfcService
             return;
         }
 
-        var tag = intent.GetParcelableExtra(NfcAdapter.ExtraTag) as Tag;
+        var tag = OperatingSystem.IsAndroidVersionAtLeast(33)
+            ? intent.GetParcelableExtra(NfcAdapter.ExtraTag, Java.Lang.Class.FromType(typeof(Tag))) as Tag
+#pragma warning disable CA1422 // API sostituita da Android 13: serve ancora per le versioni precedenti
+            : intent.GetParcelableExtra(NfcAdapter.ExtraTag) as Tag;
+#pragma warning restore CA1422
         if (tag == null)
         {
 #if DEBUG
@@ -120,13 +125,11 @@ public class NfcService : INfcService
 
 #if DEBUG
         var techList = tag.GetTechList();
-        Log.Debug("NfcService", $"HandleIntent: tag technologies={string.Join(",", techList)}");
+        Log.Debug("NfcService", $"HandleIntent: tag technologies={string.Join(",", techList ?? Array.Empty<string>())}");
 #endif
 
-        var idBytes = tag.GetId();
-        // Reverse byte order so UID matches what most readers show (e.g. E0040100872C5EC9)
-        if (idBytes != null) Array.Reverse(idBytes);
-        var hardwareUid = idBytes != null ? BitConverter.ToString(idBytes).Replace("-", "") : "";
+        // Stessa regola del lettore USB del server (vedi UidFormatter): stessa carta = stesso identificativo.
+        var hardwareUid = UidFormatter.FromHardwareBytes(tag.GetId());
 
 #if DEBUG
         Log.Debug("NfcService", $"HandleIntent: hardwareUid={hardwareUid}");
@@ -226,7 +229,5 @@ public class NfcService : INfcService
         }
     }
 
-    private static bool IsSuccess(byte[]? response) =>
-        response != null && response.Length >= 2 &&
-        response[^2] == NfcProtocol.StatusSuccess[0] && response[^1] == NfcProtocol.StatusSuccess[1];
+    private static bool IsSuccess(byte[]? response) => NfcProtocol.IsSuccess(response);
 }

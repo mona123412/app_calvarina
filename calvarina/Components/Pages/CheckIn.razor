@@ -1,0 +1,41 @@
+@page "/checkin"
+@inherits SessionComponentBase
+@inject ReceivedCardsStore ReceivedCards
+
+<div class="screen center fade-in">
+    @if (View is { } view)
+    {
+        bool done = view.Snapshot.CheckedInTeamIds.Contains(Session.TeamId);
+        <span class="team-pill" style="--team-color:@view.ColorOf(Session.TeamId)">@view.MyTeam?.Name</span>
+
+        <div class="glass-card center-text stack">
+            <h2 style="margin:0">Carta della squadra</h2>
+            @if (done)
+            {
+                <p style="font-size:1.3rem;font-weight:800;color:var(--success)">Carta verificata ✓</p>
+                <p class="muted">La carta della tua squadra è stata riconosciuta.</p>
+            }
+            else
+            {
+                <p style="font-size:3rem" class="pulse">📶</p>
+                <p class="muted">Avvicina al telefono una carta (bandiera) della tua squadra.</p>
+                <NfcListener OnCard="OnCard" />
+            }
+        </div>
+
+        <button class="btn btn-primary btn-huge" disabled="@(!done)" @onclick="() => Flow.ConfirmCheckIn(view.Snapshot.GameId)">Procedi</button>
+    }
+</div>
+
+@code {
+    private void OnCard(string uid)
+    {
+        // Controllo immediato in locale con le carte ricevute; il server conferma comunque.
+        var card = ReceivedCards.Find(uid);
+        if (card == null)
+            Notices.Show("Carta non presente tra quelle accettate.", NoticeLevel.Warning);
+        else if (card.TeamId != Session.TeamId)
+            Notices.Show("Questa carta non è della tua squadra.", NoticeLevel.Warning);
+        Session.TeamCheckIn(uid);
+    }
+}

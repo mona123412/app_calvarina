@@ -1,0 +1,39 @@
+@page "/"
+@inject GameFlowState Flow
+@inject IDeviceControl Device
+
+<div class="screen center fade-in">
+    <div class="brand">
+        <h1>CALVARINA</h1>
+        <p>Gestione partite softair</p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Flow.ExitMessage))
+    {
+        <div class="glass-card center-text">
+            <p class="error-text">@Flow.ExitMessage</p>
+        </div>
+    }
+
+    <button class="btn btn-primary btn-huge" @onclick='() => Go("/connect")'>Entra nel server e gioca</button>
+    <button class="btn btn-secondary" @onclick='() => Go("/emulate")'>Usa il telefono come carta NFC</button>
+    <button class="btn btn-secondary" @onclick='() => Go("/settings")'>Impostazioni</button>
+
+    <div style="max-width:200px;margin-top:1.5rem">
+        <button class="btn btn-danger btn-small" style="width:100%" @onclick="() => _confirmExit = true">Esci dall'app</button>
+    </div>
+</div>
+
+<ConfirmDialog Visible="_confirmExit" Title="Uscire dall'app?" Message="L'app verrà chiusa completamente."
+               ConfirmText="Esci" Danger="true" OnConfirm="Device.ExitApp" OnCancel="() => _confirmExit = false" />
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+    private bool _confirmExit;
+
+    private void Go(string route)
+    {
+        Flow.ExitMessage = null;
+        Nav.NavigateTo(route);
+    }
+}

@@ -1,0 +1,15 @@
+@implements IDisposable
+@inject NoticeService Notices
+
+<div class="notice-host">
+    @foreach (var notice in Notices.Current)
+    {
+        <div class="notice @notice.Level" @key="notice.Id">@notice.Text</div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Notices.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Notices.Changed -= Refresh;
+}

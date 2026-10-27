@@ -1,0 +1,26 @@
+@{
+    var dom = View.Snapshot.Domination;
+    var holder = View.Team(dom?.HolderTeamId);
+}
+
+<div class="domination-label">
+    @(holder == null ? "PUNTO LIBERO" : $"DOMINIO {holder.Name.ToUpperInvariant()}")
+</div>
+
+@if (dom != null)
+{
+    <div class="stat-row">
+        @foreach (var (teamId, score) in dom.Scores)
+        {
+            var team = View.Team(teamId);
+            <div class="stat" style="background:rgba(0,0,0,0.35);border-top:4px solid @(team?.Color ?? "#6b7280")">
+                <div class="value">@score</div>
+                <div class="label">punti @team?.Name</div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public SnapshotView View { get; set; } = default!;
+}

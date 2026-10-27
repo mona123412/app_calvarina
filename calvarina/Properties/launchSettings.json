@@ -1,6 +1,6 @@
 {
   "profiles": {
-    "Windows Machine": {
+    "Android": {
       "commandName": "Project",
       "nativeDebugging": false
     }

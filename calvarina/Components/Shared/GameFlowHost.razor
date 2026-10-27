@@ -1,0 +1,45 @@
+@implements IDisposable
+@inject GameSession Session
+@inject GameFlowState Flow
+@inject GameSignals Signals
+@inject NavigationManager Nav
+
+@* Nessun contenuto visibile: porta automaticamente il telefono nella schermata giusta del flusso di gioco. *@
+
+@code {
+    protected override void OnInitialized()
+    {
+        Session.SnapshotChanged += Evaluate;
+        Session.ConnectionChanged += Evaluate;
+        Session.Kicked += OnKicked;
+        Flow.Changed += Evaluate;
+        Signals.LocalGameStarted += Evaluate;
+    }
+
+    private void OnKicked(string reason) => Evaluate();
+
+    private void Evaluate() => _ = InvokeAsync(() =>
+    {
+        var current = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+        var target = FlowRoutes.For(Session, Flow, Signals);
+
+        if (target == null)
+        {
+            // Non si è più nel server (uscita, espulsione): dal flusso di gioco si torna alla home.
+            if (FlowRoutes.FlowPages.Contains(current)) Nav.NavigateTo(FlowRoutes.Home, replace: true);
+            return;
+        }
+
+        bool inFlow = FlowRoutes.FlowPages.Contains(current) || current == "/join";
+        if (inFlow && current != target) Nav.NavigateTo(target, replace: true);
+    });
+
+    public void Dispose()
+    {
+        Session.SnapshotChanged -= Evaluate;
+        Session.ConnectionChanged -= Evaluate;
+        Session.Kicked -= OnKicked;
+        Flow.Changed -= Evaluate;
+        Signals.LocalGameStarted -= Evaluate;
+    }
+}

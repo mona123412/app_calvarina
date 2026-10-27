@@ -1,0 +1,17 @@
+@inject GameSession Session
+
+<button class="btn btn-danger" @onclick="() => _confirm = true">ARRESTO DI EMERGENZA</button>
+
+<ConfirmDialog Visible="_confirm" Title="Arresto di emergenza" Danger="true" ConfirmText="FERMA TUTTO"
+               Message="La partita verrà fermata subito per tutti e annullata."
+               OnConfirm="Stop" OnCancel="() => _confirm = false" />
+
+@code {
+    private bool _confirm;
+
+    private void Stop()
+    {
+        _confirm = false;
+        Session.EmergencyStop();
+    }
+}

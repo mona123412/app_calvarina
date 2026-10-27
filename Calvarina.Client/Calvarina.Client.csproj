@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Lato telefono della comunicazione con il server (sostituisce la parte "app" del vecchio ApiKit):
+    connessione WebSocket con riconnessione, sincronizzazione dell'orologio, sessione di gioco.
+    Nessuna dipendenza da MAUI/Android: si può usare e provare anche fuori dall'app.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Calvarina.Client</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\calvarina_server\src\Calvarina.Contracts\Calvarina.Contracts.csproj" />
+  </ItemGroup>
+</Project>

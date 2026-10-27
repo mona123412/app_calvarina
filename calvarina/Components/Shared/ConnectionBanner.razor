@@ -1,0 +1,13 @@
+@implements IDisposable
+@inject GameSession Session
+
+@if (Session.IsJoined && !Session.IsConnected)
+{
+    <div class="connection-banner">Connessione al server persa: riconnessione in corso...</div>
+}
+
+@code {
+    protected override void OnInitialized() => Session.ConnectionChanged += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.ConnectionChanged -= Refresh;
+}

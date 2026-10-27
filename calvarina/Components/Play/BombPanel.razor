@@ -1,0 +1,36 @@
+@inject GameSession Session
+
+@{
+    var bomb = View.Snapshot.Bomb;
+    var settings = View.Snapshot.Settings.Bomb;
+    bool attacker = Session.TeamId == settings.AttackerTeamId;
+}
+
+@if (bomb?.Status == BombStatus.Armed)
+{
+    <div class="glass-card center-text">
+        <p style="font-size:3rem">💣</p>
+        <h2>BOMBA INNESCATA</h2>
+        @if (bomb.ShowTimerOnDevices && bomb.ExplodeAtMs is double explodeAt)
+        {
+            <div class="game-clock big" style="color:var(--danger)">@Labels.Time(explodeAt - Session.Clock.ServerNowMs)</div>
+        }
+        <p class="muted">@(attacker ? "Difendete la bomba!" : "Disinnescatela!")</p>
+    </div>
+}
+else
+{
+    <div class="glass-card center-text">
+        <p style="font-size:3rem">💣</p>
+        <p class="muted">@(attacker ? "La tua squadra deve innescare la bomba." : "La tua squadra deve impedire l'innesco.")</p>
+        @if (attacker && settings.UseNfc)
+        {
+            <p class="muted" style="margin-top:0.6rem">Puoi innescarla anche avvicinando la carta chiave a questo telefono.</p>
+            <NfcListener OnCard="Session.ArmBomb" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public SnapshotView View { get; set; } = default!;
+}

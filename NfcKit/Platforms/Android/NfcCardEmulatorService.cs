@@ -1,7 +1,7 @@
 using Android.App;
 using Android.Nfc.CardEmulators;
 using Android.OS;
-using NfcKit.Internal;
+using Calvarina.Nfc.Protocol;
 
 namespace NfcKit;
 
@@ -10,9 +10,7 @@ namespace NfcKit;
 /// carta NFC "Tag Type 4" che risponde con un singolo record NDEF Text contenente l'ID
 /// fornito da <see cref="DataProvider"/>.
 ///
-/// Disponibile solo su Android: Apple non consente l'emulazione HCE a terze parti su iOS.
-///
-/// Android istanzia questa classe da solo (tramite l'attributo [Service] + intent-filter,
+/// /// Android istanzia questa classe da solo (tramite l'attributo [Service] + intent-filter,
 /// generati automaticamente in AndroidManifest dagli attributi qui sotto), quindi non può
 /// essere costruita/iniettata tramite il container DI dell'app. Per questo l'ID da
 /// trasmettere viene letto da una proprietà statica che l'app deve impostare una volta

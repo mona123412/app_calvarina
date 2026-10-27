@@ -1,8 +1,11 @@
 <Solution>
-  <Project Path="ApiKit/ApiKit.csproj" />
+  <Folder Name="/Condivisi con il server/">
+    <Project Path="../../calvarina_server/src/Calvarina.Contracts/Calvarina.Contracts.csproj" />
+    <Project Path="../../calvarina_server/src/Calvarina.Nfc.Protocol/Calvarina.Nfc.Protocol.csproj" />
+  </Folder>
+  <Project Path="Calvarina.Client/Calvarina.Client.csproj" />
+  <Project Path="NfcKit/NfcKit.csproj" />
   <Project Path="calvarina/calvarina.csproj">
     <Deploy Solution="Debug|*" />
   </Project>
-  <Project Path="CalvarinServer/CalvarinServer.csproj" />
-  <Project Path="NfcKit/NfcKit.csproj" />
 </Solution>

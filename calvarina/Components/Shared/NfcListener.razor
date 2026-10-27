@@ -1,0 +1,25 @@
+@implements IDisposable
+@inject INfcService Nfc
+
+@* Ascolta le carte NFC finché il componente è sulla pagina. Ignora letture ripetute della stessa carta. *@
+
+@code {
+    private string? _lastUid;
+    private DateTime _lastAt;
+
+    [Parameter] public EventCallback<string> OnCard { get; set; }
+
+    protected override void OnInitialized() => Nfc.TagDetected += OnTag;
+
+    private void OnTag(object? sender, NfcTagEventArgs e)
+    {
+        var uid = CardIds.Normalize(e.Uid);
+        if (uid.Length == 0) return;
+        if (uid == _lastUid && DateTime.UtcNow - _lastAt < TimeSpan.FromSeconds(2)) return;
+        _lastUid = uid;
+        _lastAt = DateTime.UtcNow;
+        _ = InvokeAsync(() => OnCard.InvokeAsync(uid));
+    }
+
+    public void Dispose() => Nfc.TagDetected -= OnTag;
+}

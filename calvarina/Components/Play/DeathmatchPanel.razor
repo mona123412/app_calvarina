@@ -1,0 +1,25 @@
+@inject GameSession Session
+@inject SoundService Sound
+
+<button class="big-round hit" @onclick="Hit">SONO STATO<br />COLPITO</button>
+
+<div class="stat-row">
+    <div class="stat"><div class="value">@(View.Me?.Deaths ?? 0)</div><div class="label">le tue morti</div></div>
+    @foreach (var (team, devices) in View.TeamsWithDevices())
+    {
+        <div class="stat" style="border-top:4px solid @team.Color">
+            <div class="value">@devices.Sum(d => d.Deaths)</div>
+            <div class="label">morti @team.Name</div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SnapshotView View { get; set; } = default!;
+
+    private void Hit()
+    {
+        Sound.Shot();
+        Session.ReportDeath();
+    }
+}

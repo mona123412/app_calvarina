@@ -1,25 +1,14 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
-<PropertyGroup>
-		<TargetFrameworks>net10.0-android;net10.0-ios</TargetFrameworks>
-		
-		<!-- Debug symbols for Android debugging -->
-		<DebugSymbols>true</DebugSymbols>
-		<AndroidIncludeDebugSymbols>true</AndroidIncludeDebugSymbols>
-		
-		<!-- Disable Fast Deployment (fixes XA0137 run-as error) -->
-		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
-		
-		<!-- <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
-        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks> -->
-
-        <!-- Note for MacCatalyst:
-            The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
-            When specifying both architectures, use the plural <RuntimeIdentifiers> instead of the singular <RuntimeIdentifier>.
-            The Mac App Store will NOT accept apps with ONLY maccatalyst-arm64 indicated;
-            either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
-        <!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
-
+    <!--
+        App Calvarina per telefoni Android (MAUI + Blazor).
+        Dipendenze:
+          - NfcKit             lettura NFC ed emulazione carta (HCE)
+          - Calvarina.Client   comunicazione con l'app-server (realtime, orologio sincronizzato)
+          - Calvarina.Contracts (tramite Client) linguaggio comune con il server
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0-android</TargetFramework>
         <OutputType>Exe</OutputType>
         <RootNamespace>calvarina</RootNamespace>
         <UseMaui>true</UseMaui>
@@ -27,67 +16,34 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <EnableDefaultCssItems>false</EnableDefaultCssItems>
         <Nullable>enable</Nullable>
-
-        <!-- Enable XAML source generation for faster build times and improved performance.
-             This generates C# code from XAML at compile time instead of runtime inflation.
-             To disable, remove this line.
-             For individual files, you can override by setting Inflator metadata:
-               <MauiXaml Update="MyPage.xaml" Inflator="Default" /> (reverts to defaults: Runtime for Debug, XamlC for Release)
-               <MauiXaml Update="MyPage.xaml" Inflator="Runtime" /> (force runtime inflation) -->
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
-        <!-- Display name -->
-        <ApplicationTitle>calvarina</ApplicationTitle>
-
-        <!-- App Identifier -->
+        <ApplicationTitle>Calvarina</ApplicationTitle>
         <ApplicationId>com.companyname.calvarina</ApplicationId>
+        <ApplicationDisplayVersion>2.0</ApplicationDisplayVersion>
+        <ApplicationVersion>2</ApplicationVersion>
 
-        <!-- Versions -->
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-        <ApplicationVersion>1</ApplicationVersion>
+        <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+        <AndroidPackageFormat>apk</AndroidPackageFormat>
+        <AndroidCreatePackagePerAbi>false</AndroidCreatePackagePerAbi>
+        <AndroidUseAapt2>true</AndroidUseAapt2>
 
-        <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
-        <WindowsPackageType>None</WindowsPackageType>
-
-        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
-        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
-        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
-        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
-        <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+        <!-- Debug: simboli e niente Fast Deployment (evita l'errore XA0137 run-as) -->
+        <DebugSymbols>true</DebugSymbols>
+        <AndroidIncludeDebugSymbols>true</AndroidIncludeDebugSymbols>
+        <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     </PropertyGroup>
 
-<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-android|AnyCPU'">
-  <Optimize>False</Optimize>
-  <AndroidUseAapt2>True</AndroidUseAapt2>
-  <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
-  <AndroidPackageFormat>apk</AndroidPackageFormat>
-</PropertyGroup>
-
-<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|AnyCPU'">
-  <Optimize>True</Optimize>
-</PropertyGroup>
-
-<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
-  <AndroidPackageFormat>apk</AndroidPackageFormat>
-  <AndroidUseAapt2>True</AndroidUseAapt2>
-  <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
-</PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+        <Optimize>false</Optimize>
+    </PropertyGroup>
 
     <ItemGroup>
-        <!-- App Icon -->
+        <!-- Icona dell'app -->
         <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#F26946" />
-
-        <!-- Splash nativo personalizzato: vedi Platforms/Android/SplashActivity.cs (niente MauiSplashScreen) -->
-
-        <!-- Images -->
+        <!-- Splash nativo personalizzato: vedi Platforms/Android/SplashActivity.cs -->
         <MauiImage Include="Resources\Images\*" />
-        <MauiImage Update="Resources\Images\dotnet_bot.svg" BaseSize="168,208" />
-
-        <!-- Custom Fonts -->
         <MauiFont Include="Resources\Fonts\*" />
-
-        <!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
-        <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>
@@ -97,8 +53,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\ApiKit\ApiKit.csproj" />
         <ProjectReference Include="..\NfcKit\NfcKit.csproj" />
+        <ProjectReference Include="..\Calvarina.Client\Calvarina.Client.csproj" />
     </ItemGroup>
 
 </Project>

@@ -1,607 +1,122 @@
 @page "/settings"
-@inject SettingsService AppSettings
-@inject NavigationManager NavManager
-@inject INfcService NfcService
-@inject IJSRuntime JS
 @implements IDisposable
+@inject SoundService Sound
+@inject SavedCardsStore SavedCards
+@inject ReceivedCardsStore ReceivedCards
+@inject IDeviceControl Device
+@inject INfcService Nfc
+@inject NoticeService Notices
 
-<div class="screen-center fade-in">
-    <div class="settings-container">
+<div class="screen fade-in">
+    <div class="top-bar">
+        <BackButton />
+        <h1>Impostazioni</h1>
+    </div>
 
-        <header class="settings-header">
-            <button class="back-btn" @onclick="GoBack">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="19" y1="12" x2="5" y2="12"></line>
-                    <polyline points="12 19 5 12 12 5"></polyline>
-                </svg>
-            </button>
-            <h1>Impostazioni</h1>
-            <div style="width: 40px;"></div>
-        </header>
+    <div class="glass-card">
+        <div class="switch-row">
+            <div>
+                <div style="font-weight:700">Suoni</div>
+                <div class="muted">I fischi di inizio e fine partita suonano sempre.</div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" checked="@Sound.Enabled" @onchange="OnSoundChanged" />
+                <span></span>
+            </label>
+        </div>
+    </div>
 
-        @if (!NfcService.IsAvailable)
+    <div class="glass-card">
+        <h2>Lettura carte NFC</h2>
+        @if (!Device.HasNfcHardware)
         {
-            <div class="nfc-warning-banner fade-in">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="warning-icon">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                    <line x1="12" y1="9" x2="12" y2="13"></line>
-                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                </svg>
-                <div class="warning-content">
-                    <span class="warning-title">NFC non attivo</span>
-                    <span class="warning-desc">Attivalo per registrare le carte di gioco.</span>
-                </div>
-                <button class="btn-enable-nfc" @onclick="NfcService.OpenNfcSettings">Attiva</button>
-            </div>
+            <p class="error-text">Questo telefono non ha l'NFC.</p>
         }
+        else if (!Nfc.IsAvailable)
+        {
+            <p class="muted" style="margin-bottom:0.6rem">L'NFC è spento.</p>
+            <button class="btn btn-primary btn-small" @onclick="Device.OpenNfcSettings">Attiva NFC</button>
+        }
+        else
+        {
+            <p class="muted pulse">Avvicina una carta al telefono per salvarla.</p>
+            <NfcListener OnCard="OnCard" />
+        }
+        <p class="muted" style="margin-top:0.6rem">Le carte salvate qui possono essere prelevate dalla dashboard del server.</p>
+    </div>
 
-        <!-- ═══ SEZIONE: Carte Autorizzate ═══ -->
-        <div class="settings-section glass-card-settings">
-            <div class="section-title-row">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="section-icon">
-                    <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
-                    <path d="M6 14h.01"></path>
-                </svg>
-                <h2>Carte Autorizzate</h2>
-            </div>
-            <p class="section-desc">Le carte che possono fare punto nella modalità Cattura Bandiera.</p>
-
-            <!-- Aggiungi carta via NFC -->
-            <div class="add-card-form">
-                <div class="input-field">
-                    <label>Nome Carta</label>
-                    <input type="text" class="modern-input-small" placeholder="Es. Badge Rosso, Telefono Mario"
-                           @bind="newCardName" @bind:event="oninput" />
-                </div>
-
-                <div class="nfc-scan-area @(isWaitingScan ? "scanning" : "")">
-                    @if (isWaitingScan)
-                    {
-                        <div class="scan-pulse">
-                            <div class="pulse-ring r1"></div>
-                            <div class="pulse-ring r2"></div>
-                            <div class="pulse-ring r3"></div>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="scan-icon">
-                                <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
-                                <path d="M12 6a6 6 0 0 0 0 12"></path>
-                                <path d="M12 10a2 2 0 0 0 0 4"></path>
-                            </svg>
-                        </div>
-                        <span class="scan-label">Avvicina la carta al telefono...</span>
-                        <button class="btn-cancel-scan" @onclick="CancelScan">Annulla</button>
-                    }
-                    else if (!string.IsNullOrEmpty(scannedUid))
-                    {
-                        <div class="scanned-result">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ok-icon">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                            <div>
-                                <span class="scan-label">Carta rilevata:</span>
-                                <code class="uid-badge">@scannedUid</code>
-                            </div>
-                            <button class="btn-rescan" @onclick="StartScan" title="Scansiona di nuovo">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="23 4 23 10 17 10"></polyline>
-                                    <path d="M20.49 15a9 9 0 1 1-.69-9.21l3.2-3.2"></path>
-                                </svg>
-                            </button>
-                        </div>
-                    }
-                    else
-                    {
-                        <button class="btn-start-scan" @onclick="StartScan">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
-                                <path d="M12 6a6 6 0 0 0 0 12"></path>
-                                <path d="M12 10a2 2 0 0 0 0 4"></path>
-                            </svg>
-                            Scansiona Carta NFC
-                        </button>
-                    }
-                </div>
-
-                @if (!string.IsNullOrEmpty(errorMessage))
-                {
-                    <p class="error-text">@errorMessage</p>
-                }
-
-                <button class="btn-add-card" @onclick="AddCard" disabled="@(string.IsNullOrEmpty(scannedUid) || string.IsNullOrWhiteSpace(newCardName))">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    Aggiungi in Lista
-                </button>
-            </div>
-
-            <!-- Lista carte -->
-            <div class="cards-list">
-                @if (virtualCards.Count == 0)
-                {
-                    <div class="empty-state">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="empty-icon">
-                            <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
-                            <line x1="2" y1="10" x2="22" y2="10"></line>
-                        </svg>
-                        <p>Nessuna carta registrata.</p>
-                        <span>Scansiona una carta o un telefono emulatore per aggiungerla.</span>
-                    </div>
-                }
-                else
-                {
-                    @foreach (var card in virtualCards)
-                    {
-                        <div class="card-item">
-                            <div class="card-item-icon">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
-                                    <path d="M6 14h.01"></path>
-                                </svg>
-                            </div>
-                            <div class="card-item-details">
-                                <span class="card-item-name">@card.Name</span>
-                                <span class="card-item-id">ID: <code>@card.Id</code></span>
-                            </div>
-                            <button class="btn-delete-card" @onclick="() => RemoveCard(card)">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="3 6 5 6 21 6"></polyline>
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                </svg>
-                            </button>
-                        </div>
-                    }
-                }
-            </div>
+    <div class="glass-card">
+        <div class="row" style="margin-bottom:0.75rem">
+            <h2 class="grow" style="margin:0">Carte salvate (@_cards.Count)</h2>
+            @if (_cards.Count > 0)
+            {
+                <button class="btn btn-secondary btn-small" @onclick="() => _confirmClear = true">Elimina tutte</button>
+            }
         </div>
-
-        <!-- ═══ SEZIONE: Suoni (placeholder per futuri settings) ═══ -->
-        <div class="settings-section glass-card-settings">
-            <div class="section-title-row">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="section-icon">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                </svg>
-                <h2>Suoni</h2>
-            </div>
-            <p class="section-desc">Impostazioni audio del gioco.</p>
-
-            <div class="setting-row">
-                <div class="setting-info">
-                    <span class="setting-title">Effetti sonori</span>
-                    <span class="setting-desc">Suoni per azioni di gioco (arrivo, cattura...)</span>
-                </div>
-                <button class="theme-switch @(soundEnabled ? "active" : "")" @onclick="ToggleSound">
-                    <div class="switch-handle">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="switch-icon">
-                            @if (soundEnabled)
-                            {
-                                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                            }
-                            else
-                            {
-                                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                                <line x1="23" y1="9" x2="17" y2="15"></line>
-                                <line x1="17" y1="9" x2="23" y2="15"></line>
-                            }
-                        </svg>
+        <div class="list">
+            @if (_cards.Count == 0)
+            {
+                <p class="muted center-text">Nessuna carta salvata.</p>
+            }
+            @foreach (var card in _cards)
+            {
+                <div class="list-item" @key="card.Uid">
+                    <div class="grow">
+                        <input class="input" style="padding:0.4rem 0.6rem;font-size:0.95rem" value="@card.Label"
+                               @onchange='e => SavedCards.Rename(card.Uid, e.Value?.ToString() ?? "")' />
+                        <div class="mono">@card.Uid</div>
                     </div>
-                </button>
-            </div>
+                    <button class="btn btn-danger btn-small" @onclick="() => SavedCards.Remove(card.Uid)">✕</button>
+                </div>
+            }
         </div>
+    </div>
 
+    <div class="glass-card">
+        <h2>Carte ricevute dal server</h2>
+        <p class="muted">@ReceivedCards.Cards.Count carte accettate (versione @ReceivedCards.Version).</p>
     </div>
 </div>
 
-<style>
-    .settings-container {
-        width: 100%;
-        max-width: 480px;
-        display: flex;
-        flex-direction: column;
-        gap: 1.2rem;
-        padding: 1rem 0 2rem;
-    }
-
-    .settings-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 0.5rem;
-    }
-
-    .settings-header h1 {
-        font-size: 1.6rem;
-        font-weight: 800;
-        margin: 0;
-        color: var(--text-main);
-    }
-
-    .back-btn {
-        background: var(--card-bg);
-        border: 1px solid rgba(255,255,255,0.1);
-        color: var(--text-main);
-        width: 40px; height: 40px;
-        border-radius: 50%;
-        display: flex; align-items: center; justify-content: center;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    .back-btn:hover { transform: scale(1.05); background: rgba(255,255,255,0.15); }
-    .back-btn svg { width: 18px; height: 18px; }
-
-    .glass-card-settings {
-        background: var(--card-bg);
-        backdrop-filter: blur(16px);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 20px;
-        padding: 1.5rem;
-        box-shadow: 0 10px 25px -5px rgba(0,0,0,0.2);
-    }
-
-    .section-title-row {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        margin-bottom: 0.4rem;
-    }
-    .section-icon { width: 20px; height: 20px; color: var(--primary-color); flex-shrink: 0; }
-
-    .settings-section h2 {
-        font-size: 1rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        color: var(--primary-color);
-        margin: 0;
-    }
-
-    .section-desc {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        margin: 0 0 1.2rem 0;
-    }
-
-    /* Add card form */
-    .add-card-form {
-        display: flex;
-        flex-direction: column;
-        gap: 0.9rem;
-        margin-bottom: 1.2rem;
-    }
-
-    .input-field { display: flex; flex-direction: column; gap: 0.35rem; }
-    .input-field label {
-        font-size: 0.78rem; font-weight: 600;
-        color: var(--text-muted);
-        text-transform: uppercase; letter-spacing: 0.5px;
-    }
-
-    .modern-input-small {
-        width: 100%;
-        background: rgba(15,23,42,0.5);
-        border: 1px solid rgba(255,255,255,0.12);
-        border-radius: 10px;
-        padding: 0.75rem 1rem;
-        color: white;
-        font-size: 0.95rem;
-        font-family: inherit;
-        transition: all 0.25s ease;
-        box-sizing: border-box;
-    }
-    .light-theme .modern-input-small { background: rgba(255,255,255,0.8); border-color: rgba(0,0,0,0.15); color: #0f172a; }
-    .modern-input-small:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 2.5px rgba(59,130,246,0.2); }
-
-    /* NFC scan area */
-    .nfc-scan-area {
-        border: 1px dashed rgba(99,102,241,0.3);
-        border-radius: 14px;
-        padding: 1.2rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.7rem;
-        transition: all 0.3s ease;
-        text-align: center;
-    }
-    .nfc-scan-area.scanning {
-        border-color: rgba(99,102,241,0.6);
-        background: rgba(99,102,241,0.05);
-    }
-
-    .btn-start-scan {
-        background: rgba(59,130,246,0.12);
-        border: 1px solid rgba(59,130,246,0.3);
-        color: #93c5fd;
-        border-radius: 10px;
-        padding: 0.7rem 1.2rem;
-        font-size: 0.9rem;
-        font-weight: 600;
-        display: flex; align-items: center; gap: 0.5rem;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        width: 100%; justify-content: center;
-    }
-    .btn-start-scan:hover { background: rgba(59,130,246,0.2); }
-    .btn-start-scan svg { width: 18px; height: 18px; }
-
-    /* Scan pulse animation */
-    .scan-pulse {
-        position: relative;
-        width: 60px; height: 60px;
-        display: flex; align-items: center; justify-content: center;
-    }
-    .pulse-ring {
-        position: absolute;
-        border-radius: 50%;
-        border: 1.5px solid rgba(99,102,241,0.5);
-        animation: scan-ring 2s infinite linear;
-    }
-    .r1 { width: 40px; height: 40px; animation-delay: 0s; }
-    .r2 { width: 40px; height: 40px; animation-delay: 0.66s; }
-    .r3 { width: 40px; height: 40px; animation-delay: 1.33s; }
-    @@keyframes scan-ring {
-        from { width: 20px; height: 20px; opacity: 0.8; }
-        to   { width: 70px; height: 70px; opacity: 0; }
-    }
-    .scan-icon { width: 24px; height: 24px; color: #a5b4fc; z-index: 1; }
-    .scan-label { font-size: 0.82rem; color: var(--text-muted); }
-
-    .btn-cancel-scan {
-        background: transparent;
-        border: 1px solid rgba(239,68,68,0.3);
-        color: #fca5a5;
-        border-radius: 8px;
-        padding: 0.35rem 0.9rem;
-        font-size: 0.8rem;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    .btn-cancel-scan:hover { background: rgba(239,68,68,0.1); }
-
-    .scanned-result {
-        display: flex; align-items: center; gap: 0.7rem;
-        width: 100%; text-align: left;
-        flex-wrap: wrap;
-    }
-    .ok-icon { width: 20px; height: 20px; color: #10b981; flex-shrink: 0; }
-    .uid-badge {
-        font-family: monospace;
-        background: rgba(16,185,129,0.1);
-        border: 1px solid rgba(16,185,129,0.2);
-        color: #6ee7b7;
-        padding: 2px 8px;
-        border-radius: 6px;
-        font-size: 0.85rem;
-        display: block;
-        margin-top: 2px;
-    }
-    .btn-rescan {
-        background: transparent; border: none; color: var(--text-muted);
-        cursor: pointer; padding: 4px; display: flex; margin-left: auto;
-        transition: color 0.2s;
-    }
-    .btn-rescan:hover { color: var(--text-main); }
-    .btn-rescan svg { width: 18px; height: 18px; }
-
-    .btn-add-card {
-        background: linear-gradient(135deg, var(--success-color), #047857);
-        color: white; border: none;
-        padding: 0.85rem; border-radius: 10px;
-        font-weight: 600; font-size: 0.95rem;
-        display: flex; align-items: center; justify-content: center; gap: 0.4rem;
-        cursor: pointer; transition: all 0.2s ease;
-        box-shadow: 0 4px 10px rgba(16,185,129,0.25);
-    }
-    .btn-add-card:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
-    .btn-add-card:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 15px rgba(16,185,129,0.35); }
-    .btn-add-card svg { width: 16px; height: 16px; }
-
-    .error-text { font-size: 0.8rem; color: var(--danger-color); margin: 0; }
-
-    /* Cards list */
-    .cards-list { display: flex; flex-direction: column; gap: 0.65rem; }
-
-    .card-item {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.05);
-        border-radius: 12px;
-        padding: 0.75rem 1rem;
-        display: flex; align-items: center; gap: 0.85rem;
-        text-align: left;
-    }
-    .card-item-icon { color: var(--primary-color); display: flex; align-items: center; }
-    .card-item-icon svg { width: 22px; height: 22px; }
-    .card-item-details { flex: 1; display: flex; flex-direction: column; }
-    .card-item-name { font-weight: 600; font-size: 0.95rem; color: var(--text-main); }
-    .card-item-id { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.1rem; }
-    .card-item-id code {
-        font-family: monospace;
-        background: rgba(255,255,255,0.06);
-        padding: 1px 4px; border-radius: 4px;
-    }
-    .btn-delete-card {
-        background: transparent; border: none; color: var(--text-muted);
-        cursor: pointer; padding: 4px; border-radius: 6px;
-        display: flex; align-items: center; justify-content: center;
-        transition: all 0.2s ease;
-    }
-    .btn-delete-card:hover { color: var(--danger-color); background: rgba(239,68,68,0.1); }
-    .btn-delete-card svg { width: 18px; height: 18px; }
-
-    /* Empty state */
-    .empty-state {
-        padding: 1.5rem 1rem;
-        display: flex; flex-direction: column;
-        align-items: center; text-align: center;
-    }
-    .empty-icon { width: 40px; height: 40px; color: var(--text-muted); opacity: 0.5; margin-bottom: 0.75rem; }
-    .empty-state p { font-size: 0.9rem; font-weight: 600; color: var(--text-main); margin: 0 0 0.2rem 0; }
-    .empty-state span { font-size: 0.75rem; color: var(--text-muted); }
-
-    /* NFC Warning */
-    .nfc-warning-banner {
-        display: flex; align-items: center; gap: 0.85rem;
-        background: rgba(239,68,68,0.12);
-        border: 1px solid rgba(239,68,68,0.25);
-        border-radius: 16px;
-        padding: 0.9rem 1.1rem;
-        text-align: left;
-    }
-    .warning-icon { color: #ef4444; width: 28px; height: 28px; flex-shrink: 0; }
-    .warning-content { display: flex; flex-direction: column; flex: 1; }
-    .warning-title { font-weight: 700; font-size: 0.9rem; color: #fca5a5; }
-    .warning-desc { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.1rem; }
-    .btn-enable-nfc {
-        background: #ef4444; color: white; border: none;
-        padding: 0.45rem 0.9rem; border-radius: 8px;
-        font-weight: 600; font-size: 0.8rem; cursor: pointer;
-        transition: all 0.2s ease; flex-shrink: 0;
-    }
-    .btn-enable-nfc:hover { background: #dc2626; }
-
-    /* Sound section */
-    .setting-row { display: flex; justify-content: space-between; align-items: center; }
-    .setting-info { display: flex; flex-direction: column; text-align: left; }
-    .setting-title { font-weight: 600; color: var(--text-main); font-size: 1.05rem; }
-    .setting-desc { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
-
-    .theme-switch {
-        width: 58px; height: 32px;
-        background: rgba(255,255,255,0.08);
-        border: 1px solid rgba(255,255,255,0.15);
-        border-radius: 99px;
-        cursor: pointer; padding: 2px;
-        box-sizing: border-box;
-        transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
-        display: flex; align-items: center;
-    }
-    .theme-switch.active { background: linear-gradient(135deg, var(--primary-color), #6366f1); border-color: rgba(99,102,241,0.3); }
-    .switch-handle {
-        width: 26px; height: 26px;
-        background: white; border-radius: 50%;
-        display: flex; align-items: center; justify-content: center;
-        color: #4f46e5;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-        transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
-    }
-    .theme-switch.active .switch-handle { transform: translateX(24px); color: #3b82f6; }
-    .switch-icon { width: 14px; height: 14px; }
-
-    .modern-select {
-        background: rgba(15,23,42,0.5);
-        border: 1px solid rgba(255,255,255,0.12);
-        border-radius: 8px;
-        padding: 0.5rem 0.8rem;
-        color: white;
-        font-size: 0.85rem;
-        font-family: inherit;
-        cursor: pointer;
-    }
-    .light-theme .modern-select { background: rgba(255,255,255,0.8); border-color: rgba(0,0,0,0.15); color: #0f172a; }
-    .modern-select:focus { outline: none; border-color: var(--primary-color); }
-</style>
+<ConfirmDialog Visible="_confirmClear" Title="Eliminare tutte le carte salvate?" ConfirmText="Elimina" Danger="true"
+               OnConfirm="ClearAll" OnCancel="() => _confirmClear = false" />
 
 @code {
-    private string newCardName = "";
-    private string scannedUid = "";
-    private string errorMessage = "";
-    private bool isWaitingScan = false;
-    private bool soundEnabled;
-    private List<VirtualCard> virtualCards = new();
+    private List<SavedCard> _cards = new();
+    private bool _confirmClear;
 
     protected override void OnInitialized()
     {
-        virtualCards = AppSettings.GetCards();
-        soundEnabled = AppSettings.SoundEnabled;
+        _cards = SavedCards.GetAll();
+        SavedCards.Changed += OnCardsChanged;
     }
 
-    private async Task GoBack()
-    {
-        await AppSettings.PlaySound(JS, "SoundService.click");
-        NavManager.NavigateTo("/", replace: true);
-    }
+    private void OnSoundChanged(ChangeEventArgs e) => Sound.Enabled = e.Value is true;
 
-    private void ToggleSound()
-{
-    soundEnabled = !soundEnabled;
-    AppSettings.SoundEnabled = soundEnabled;  // persiste in Preferences
-}
-
-    private async Task StartScan()
+    private void OnCard(string uid)
     {
-        await AppSettings.PlaySound(JS, "SoundService.click");
-        scannedUid = "";
-        errorMessage = "";
-        isWaitingScan = true;
-        NfcService.TagDetected += OnNfcTagDetected;
-        NfcService.StartListening();
-    }
-
-    private async Task CancelScan()
-    {
-        await AppSettings.PlaySound(JS, "SoundService.click");
-        isWaitingScan = false;
-        NfcService.TagDetected -= OnNfcTagDetected;
-        NfcService.StopListening();
-    }
-
-    private void OnNfcTagDetected(object? sender, NfcKit.NfcTagEventArgs e)
-    {
-        InvokeAsync(async () =>
+        if (SavedCards.Add(uid, $"Carta {_cards.Count + 1}"))
         {
-            var id = e.Uid;
-            if (!string.IsNullOrEmpty(id))
-            {
-                await AppSettings.PlaySound(JS, "SoundService.cardDetected");
-                scannedUid = id.Trim().ToUpper();
-                isWaitingScan = false;
-                NfcService.TagDetected -= OnNfcTagDetected;
-                NfcService.StopListening();
-                StateHasChanged();
-            }
-        });
-    }
-
-    private async Task AddCard()
-    {
-        await AppSettings.PlaySound(JS, "SoundService.cardDetected");
-        errorMessage = "";
-
-        if (string.IsNullOrWhiteSpace(newCardName))
-        {
-            errorMessage = "Inserisci un nome per la carta.";
-            return;
+            Sound.Success();
+            Notices.Show($"Carta salvata: {uid}", NoticeLevel.Success);
         }
-        if (string.IsNullOrEmpty(scannedUid))
+        else
         {
-            errorMessage = "Scansiona prima una carta NFC.";
-            return;
+            Notices.Show("Questa carta è già salvata.", NoticeLevel.Warning);
         }
-        if (virtualCards.Any(c => c.Id.Equals(scannedUid, StringComparison.OrdinalIgnoreCase)))
-        {
-            errorMessage = "Questa carta è già in lista.";
-            return;
-        }
-
-        virtualCards.Add(new VirtualCard { Name = newCardName.Trim(), Id = scannedUid });
-        AppSettings.SaveCards(virtualCards);
-        newCardName = "";
-        scannedUid = "";
     }
 
-    private async Task RemoveCard(VirtualCard card)
+    private void ClearAll()
     {
-        await AppSettings.PlaySound(JS, "SoundService.click");
-        virtualCards.Remove(card);
-        AppSettings.SaveCards(virtualCards);
+        SavedCards.Clear();
+        _confirmClear = false;
     }
 
-    public void Dispose()
+    private void OnCardsChanged() => _ = InvokeAsync(() =>
     {
-        NfcService.TagDetected -= OnNfcTagDetected;
-        NfcService.StopListening();
-    }
+        _cards = SavedCards.GetAll();
+        StateHasChanged();
+    });
+
+    public void Dispose() => SavedCards.Changed -= OnCardsChanged;
 }

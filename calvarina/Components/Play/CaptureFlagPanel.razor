@@ -1,0 +1,62 @@
+@inject GameSession Session
+@inject ReceivedCardsStore ReceivedCards
+@inject NoticeService Notices
+
+@{
+    var settings = View.Snapshot.Settings.CaptureFlag;
+    var flags = View.Snapshot.Flags;
+}
+
+<div class="glass-card center-text stack">
+    @if (settings.UseNfc)
+    {
+        <p style="font-size:2.6rem" class="pulse">🚩</p>
+        <p class="muted">Porta la bandiera in base e avvicinala al telefono.</p>
+        <NfcListener OnCard="OnCard" />
+    }
+    else
+    {
+        <p class="muted">Scrivi il codice della bandiera catturata.</p>
+        <input class="input code" inputmode="numeric" maxlength="6" @bind="_code" @bind:event="oninput" />
+        <button class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_code)" @onclick="SendCode">Cattura</button>
+    }
+</div>
+
+@if (flags != null)
+{
+    <div class="stat-row">
+        @foreach (var (team, _) in View.TeamsWithDevices())
+        {
+            <div class="stat" style="border-top:4px solid @team.Color">
+                <div class="value">@flags.Scores.GetValueOrDefault(team.Id)</div>
+                <div class="label">bandiere @team.Name</div>
+            </div>
+        }
+    </div>
+    <div class="row" style="flex-wrap:wrap;justify-content:center">
+        @foreach (var flag in flags.Flags)
+        {
+            <span class="flag-chip" style="--team-color:@View.ColorOf(flag.OwnerTeamId)">
+                <span class="swatch"></span>@flag.Label@(flag.Locked ? " 🔒" : "")
+            </span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public SnapshotView View { get; set; } = default!;
+    private string _code = "";
+
+    private void OnCard(string uid)
+    {
+        if (ReceivedCards.Find(uid) == null)
+            Notices.Show("Carta non presente tra quelle accettate.", NoticeLevel.Warning);
+        Session.ScanFlagCard(uid);
+    }
+
+    private void SendCode()
+    {
+        Session.ScanFlagCode(_code.Trim());
+        _code = "";
+    }
+}

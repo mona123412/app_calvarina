@@ -1,0 +1,32 @@
+@* Elenco squadre con i dispositivi (lobby e pre-game). *@
+
+@foreach (var (team, devices) in View.TeamsWithDevices(IncludeEmpty))
+{
+    <div class="team-block" style="--team-color:@team.Color">
+        <h3>@team.Name</h3>
+        @if (ShowCheckIn && View.Snapshot.TeamCheckInRequired)
+        {
+            <div class="muted">@(View.Snapshot.CheckedInTeamIds.Contains(team.Id) ? "Carta squadra verificata ✓" : "Carta squadra da verificare")</div>
+        }
+        @if (devices.Count == 0)
+        {
+            <div class="muted">Nessun dispositivo</div>
+        }
+        @foreach (var d in devices)
+        {
+            <div class="device-line @(d.Id == MyDeviceId ? "me" : "")">
+                <span class="dot @(d.Connected ? "on" : "off")"></span>
+                <span>@d.Name</span>
+                @if (ShowReady && d.Ready) { <span class="tag">PRONTO</span> }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public SnapshotView View { get; set; } = default!;
+    [Parameter] public int? MyDeviceId { get; set; }
+    [Parameter] public bool ShowReady { get; set; }
+    [Parameter] public bool ShowCheckIn { get; set; }
+    [Parameter] public bool IncludeEmpty { get; set; }
+}

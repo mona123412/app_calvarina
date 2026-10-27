@@ -1,33 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>calvarina</title>
+    <title>Calvarina</title>
     <base href="/" />
-    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="calvarina.styles.css" />
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="data:," />
 </head>
-
 <body>
-
-    <div class="status-bar-safe-area"></div>
-
-    <div id="app">Loading...</div>
+    <div id="app"><div class="boot">CALVARINA</div></div>
 
     <div id="blazor-error-ui" data-nosnippet>
-        <div class="error-ui-inner">
-            Si è verificato un errore inatteso.
-            <a href="." class="reload">Ricarica</a>
-            <span class="dismiss" id="blazor-error-dismiss">&times;</span>
-        </div>
+        Si è verificato un errore inatteso.
+        <a href="." class="reload">Ricarica</a>
     </div>
 
-    <script src="SoundService.js"></script>
+    <script>
+        // Nessuna navigazione "indietro" nemmeno dentro il WebView.
+        history.pushState(null, '', location.href);
+        window.addEventListener('popstate', () => history.pushState(null, '', location.href));
+    </script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>
-
 </body>
-
 </html>

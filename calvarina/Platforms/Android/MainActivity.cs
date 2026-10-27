@@ -1,66 +1,67 @@
-﻿using Android.App;
+using Android.App;
 using Android.Content;
 using Android.Content.PM;
-using Android.Nfc;
 using Android.OS;
-using Android.Util;
+using Android.Views;
+using calvarina.Platforms.Android.Device;
 using NfcKit;
-using Java.Lang;
 
-namespace calvarina
+namespace calvarina;
+
+/// <summary>
+/// Activity principale. Durante tutto l'uso dell'app:
+///  - lo schermo resta sempre acceso;
+///  - indietro (tasto o gesto) non fa nulla;
+///  - l'app viene "fissata" (blocco app di Android) così non si esce con home/app recenti;
+///  - le barre di sistema sono nascoste.
+/// Si esce solo con il pulsante "Esci" della home.
+/// </summary>
+[Activity(
+    Theme = "@style/Maui.MainTheme.NoActionBar",
+    Exported = false,
+    LaunchMode = LaunchMode.SingleTop,
+    ScreenOrientation = ScreenOrientation.Portrait,
+    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+public class MainActivity : MauiAppCompatActivity
 {
-    [Activity(Theme = "@style/Maui.MainTheme", Exported = true, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
-    [IntentFilter(new[] { NfcAdapter.ActionTechDiscovered, NfcAdapter.ActionTagDiscovered, NfcAdapter.ActionNdefDiscovered },
-        Categories = new[] { Intent.CategoryDefault })]
-    [MetaData("android.nfc.action.TECH_DISCOVERED", Resource = "@xml/nfc_tech_filter")]
-    public class MainActivity : MauiAppCompatActivity
+    private NfcService? Nfc => IPlatformApplication.Current?.Services.GetService<INfcService>() as NfcService;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
     {
-        private const string Tag = "CalvarinaMainActivity";
-
-        protected override void OnCreate(Bundle? savedInstanceState)
-        {
-#if DEBUG
-            Log.Debug(Tag, "OnCreate");
-#endif
-            base.OnCreate(savedInstanceState);
-
-#if ANDROID
-            NfcCardEmulatorService.DataProvider =
-                IPlatformApplication.Current?.Services.GetService<ICardEmulationDataProvider>();
-#endif
-        }
-
-        protected override void OnResume()
-        {
-#if DEBUG
-            Log.Debug(Tag, "OnResume - Starting NFC");
-#endif
-            base.OnResume();
-            var nfc = IPlatformApplication.Current?.Services.GetService<INfcService>() as NfcKit.NfcService;
-            nfc?.Init(this);
-            nfc?.StartListening();
-#if DEBUG
-            Log.Debug(Tag, "OnResume - NFC started");
-#endif
-        }
-
-        protected override void OnPause()
-        {
-#if DEBUG
-            Log.Debug(Tag, "OnPause - Stopping NFC");
-#endif
-            base.OnPause();
-            (IPlatformApplication.Current?.Services.GetService<INfcService>() as NfcKit.NfcService)?.StopListening();
-        }
-
-        protected override void OnNewIntent(Intent? intent)
-        {
-#if DEBUG
-            Log.Debug(Tag, $"OnNewIntent: action={intent?.Action}");
-#endif
-            base.OnNewIntent(intent);
-            if (intent != null)
-                (IPlatformApplication.Current?.Services.GetService<INfcService>() as NfcKit.NfcService)?.HandleIntent(intent);
-        }
+        base.OnCreate(savedInstanceState);
+        Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
+        OnBackPressedDispatcher.AddCallback(this, new BackBlocker());
+        SystemBars.Hide(this);
     }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        SystemBars.Hide(this);
+        KioskMode.Enter(this);
+        var nfc = Nfc;
+        nfc?.Init(this);
+        nfc?.StartListening();
+    }
+
+    protected override void OnPause()
+    {
+        base.OnPause();
+        Nfc?.StopListening();
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        if (intent != null) Nfc?.HandleIntent(intent);
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus) SystemBars.Hide(this);
+    }
+
+    public override bool OnKeyDown(Keycode keyCode, KeyEvent? e) =>
+        keyCode == Keycode.Back || base.OnKeyDown(keyCode, e);
 }

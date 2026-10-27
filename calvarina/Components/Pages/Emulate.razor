@@ -1,448 +1,53 @@
 @page "/emulate"
-@inject SettingsService AppSettings
-@inject NavigationManager NavManager
-@inject INfcService NfcService
 @implements IDisposable
+@inject EmulationService Emulation
+@inject IDeviceControl Device
 
-<div class="screen-center fade-in">
-    <div class="emulate-container">
-
-        <header class="emulate-header">
-            <button class="back-btn" @onclick='() => NavManager.NavigateTo("/", replace: true)'>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="19" y1="12" x2="5" y2="12"></line>
-                    <polyline points="12 19 5 12 12 5"></polyline>
-                </svg>
-            </button>
-            <h1>Emulatore NFC</h1>
-            <div style="width: 40px;"></div>
-        </header>
-
-        <!-- Info banner -->
-        <div class="info-banner">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="info-icon">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            <span>Questo telefono si comporta come una <strong>carta NFC fissa</strong>. L'ID è generato automaticamente e non cambia.</span>
-        </div>
-
-        <!-- Card display -->
-        <div class="emulate-panel glass-card-emulate">
-            <h2>La tua Carta Virtuale</h2>
-
-            <div class="virtual-card-wrapper">
-                <div class="virtual-card @(isEmulating ? "emulating-card" : "")">
-                    <div class="card-chip-mesh"></div>
-                    <div class="card-header-emulate">
-                        <span class="card-logo">NFC KEY</span>
-                        <div class="wireless-symbol @(isEmulating ? "signal-pulse" : "")">
-                            <span></span><span></span><span></span>
-                        </div>
-                    </div>
-                    <div class="card-middle">
-                        <div class="card-chip"></div>
-                    </div>
-                    <div class="card-footer-emulate">
-                        <div class="card-name-section">
-                            <span class="label">NOME</span>
-                            <span class="value">@emulatorName</span>
-                        </div>
-                        <div class="card-id-section">
-                            <span class="label">CODICE IDENTIFICATIVO</span>
-                            <span class="value code-font">@emulatorId</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Radar when emulating -->
-            @if (isEmulating)
-            {
-                <div class="radar-container">
-                    <div class="radar-circle ring1"></div>
-                    <div class="radar-circle ring2"></div>
-                    <div class="radar-circle ring3"></div>
-                    <div class="radar-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
-                            <path d="M12 6a6 6 0 0 0 0 12"></path>
-                            <path d="M12 10a2 2 0 0 0 0 4"></path>
-                        </svg>
-                    </div>
-                    <p class="transmitting-text">Trasmissione Attiva...</p>
-                    <span class="transmitting-subtext">Avvicina il retro del telefono al lettore</span>
-                </div>
-            }
-
-            <!-- Main action button -->
-            <div class="emulate-actions">
-                @if (!isEmulating)
-                {
-                    <button class="btn-emulate btn-start-emulate" @onclick="StartEmulating">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M5 12h14M12 5l7 7-7 7"></path>
-                        </svg>
-                        Attiva Emulazione
-                    </button>
-                }
-                else
-                {
-                    <button class="btn-emulate btn-stop-emulate" @onclick="StopEmulating">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="9" y1="9" x2="15" y2="15"></line>
-                            <line x1="15" y1="9" x2="9" y2="15"></line>
-                        </svg>
-                        Disattiva Emulazione
-                    </button>
-                }
-            </div>
-        </div>
-
-        <!-- Add to authorized cards section -->
-        <div class="glass-card-emulate add-to-game-panel">
-            <h2>Usa nel Gioco</h2>
-            <p class="panel-desc">
-                Per usare questo telefono come carta valida nel Cattura Bandiera,
-                aggiungilo all'elenco delle carte autorizzate.
-            </p>
-
-            @if (alreadyInList)
-            {
-                <div class="already-added-badge">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                    Già presente nelle carte autorizzate
-                </div>
-            }
-            else
-            {
-                <div class="add-name-row">
-                    <input type="text" class="modern-input-small" placeholder="Nome (es. Telefono Mario)"
-                           @bind="addName" @bind:event="oninput" />
-                    <button class="btn-add-to-list" @onclick="AddToAuthorizedList"
-                            disabled="@string.IsNullOrWhiteSpace(addName)">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
-                        Aggiungi
-                    </button>
-                </div>
-            }
-        </div>
-
+<div class="screen fade-in">
+    <div class="top-bar">
+        <BackButton />
+        <h1>Telefono come carta</h1>
     </div>
+
+    @if (!Device.HasCardEmulation)
+    {
+        <div class="glass-card center-text">
+            <p class="error-text">Questo telefono non supporta l'emulazione di carte NFC.</p>
+        </div>
+    }
+    else
+    {
+        <div class="virtual-card @(Emulation.IsActive ? "active" : "")">
+            <div class="row">
+                <span style="font-weight:800;letter-spacing:0.15em">CALVARINA</span>
+                <span class="spacer"></span>
+                <span class="@(Emulation.IsActive ? "pulse" : "")">📶</span>
+            </div>
+            <div class="card-id">@Emulation.CardId</div>
+            <div class="muted" style="color:#fff">@(Emulation.IsActive ? "CARTA ATTIVA" : "Carta non attiva")</div>
+        </div>
+
+        @if (Emulation.IsActive)
+        {
+            <button class="btn btn-danger btn-huge" @onclick="Emulation.Stop">Disattiva carta</button>
+            <div class="glass-card">
+                <p class="muted">Il telefono risponde come una carta NFC con l'identificativo qui sopra. Continua a funzionare
+                    anche se lasci questa schermata o metti l'app in secondo piano: lo schermo resta acceso finché la carta è attiva.</p>
+            </div>
+        }
+        else
+        {
+            <button class="btn btn-primary btn-huge" @onclick="Emulation.StartAsync">Attiva carta</button>
+            <div class="glass-card">
+                <p class="muted">Per farla accettare dal server, registra questo identificativo come carta nella dashboard
+                    (oppure leggilo con un altro telefono dalle impostazioni).</p>
+            </div>
+        }
+    }
 </div>
 
-<style>
-    .emulate-container {
-        width: 100%; max-width: 480px;
-        display: flex; flex-direction: column;
-        gap: 1.2rem; padding-bottom: 2rem;
-    }
-
-    .emulate-header {
-        display: flex; align-items: center;
-        justify-content: space-between;
-        margin-bottom: 0.2rem;
-    }
-    .emulate-header h1 {
-        font-size: 1.6rem; font-weight: 800;
-        margin: 0; color: var(--text-main);
-    }
-
-    .back-btn {
-        background: var(--card-bg);
-        border: 1px solid rgba(255,255,255,0.1);
-        color: var(--text-main);
-        width: 40px; height: 40px; border-radius: 50%;
-        display: flex; align-items: center; justify-content: center;
-        cursor: pointer; transition: all 0.2s ease;
-    }
-    .back-btn:hover { transform: scale(1.05); background: rgba(255,255,255,0.15); }
-    .back-btn svg { width: 18px; height: 18px; }
-
-    /* Info banner */
-    .info-banner {
-        display: flex; align-items: flex-start; gap: 0.7rem;
-        background: rgba(99,102,241,0.1);
-        border: 1px solid rgba(99,102,241,0.25);
-        border-radius: 14px;
-        padding: 0.85rem 1rem;
-        font-size: 0.82rem;
-        color: #c7d2fe;
-        line-height: 1.4;
-    }
-    .info-icon { width: 18px; height: 18px; color: #818cf8; flex-shrink: 0; margin-top: 1px; }
-
-    /* Glass panel */
-    .glass-card-emulate {
-        background: var(--card-bg);
-        backdrop-filter: blur(16px);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 24px;
-        padding: 1.75rem;
-        box-shadow: 0 15px 35px -5px rgba(0,0,0,0.3);
-        text-align: center;
-    }
-    .glass-card-emulate h2 {
-        font-size: 1rem; font-weight: 700;
-        text-transform: uppercase; letter-spacing: 1px;
-        color: var(--primary-color); margin: 0 0 1.25rem 0;
-        text-align: left;
-    }
-
-    /* Virtual card graphic */
-    .virtual-card-wrapper { margin: 0.5rem 0 1.5rem; display: flex; justify-content: center; }
-    .virtual-card {
-        width: 100%; max-width: 320px; height: 180px;
-        border-radius: 16px; padding: 1.25rem;
-        background: linear-gradient(135deg, #1e293b, #0f172a);
-        border: 1px solid rgba(255,255,255,0.1);
-        display: flex; flex-direction: column; justify-content: space-between;
-        position: relative; overflow: hidden;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.4);
-        box-sizing: border-box;
-        transition: all 0.5s cubic-bezier(0.16,1,0.3,1);
-    }
-    .virtual-card.emulating-card {
-        background: linear-gradient(135deg, #1e1b4b, #312e81, #0f172a);
-        border-color: rgba(165,180,252,0.4);
-        box-shadow: 0 0 35px rgba(99,102,241,0.45);
-        transform: scale(1.03);
-    }
-    .card-chip-mesh {
-        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-        background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0);
-        background-size: 16px 16px; pointer-events: none;
-    }
-    .card-header-emulate { display: flex; justify-content: space-between; align-items: center; z-index: 1; }
-    .card-logo { font-weight: 800; font-size: 0.85rem; letter-spacing: 2px; color: rgba(255,255,255,0.6); }
-    .wireless-symbol { display: flex; gap: 2.5px; color: rgba(255,255,255,0.4); }
-    .wireless-symbol span { display: inline-block; width: 3px; background: currentColor; border-radius: 99px; }
-    .wireless-symbol span:nth-child(1) { height: 10px; }
-    .wireless-symbol span:nth-child(2) { height: 15px; }
-    .wireless-symbol span:nth-child(3) { height: 20px; }
-    .signal-pulse span { animation: wifi-indicator 1.2s infinite ease-in-out; color: #a5b4fc; }
-    .signal-pulse span:nth-child(1) { animation-delay: 0s; }
-    .signal-pulse span:nth-child(2) { animation-delay: 0.2s; }
-    .signal-pulse span:nth-child(3) { animation-delay: 0.4s; }
-    @@keyframes wifi-indicator { 0%,100% { opacity: 0.3; } 50% { opacity: 1; } }
-    .card-middle { display: flex; align-items: center; z-index: 1; }
-    .card-chip {
-        width: 36px; height: 28px;
-        background: linear-gradient(135deg, #d97706, #b45309);
-        border-radius: 6px; position: relative;
-        border: 1px solid rgba(255,255,255,0.1);
-    }
-    .card-chip::after {
-        content: ''; position: absolute;
-        top: 4px; left: 8px; right: 8px; bottom: 4px;
-        border: 1px dashed rgba(255,255,255,0.3); border-radius: 2px;
-    }
-    .card-footer-emulate { display: flex; justify-content: space-between; align-items: flex-end; z-index: 1; }
-    .card-name-section, .card-id-section { display: flex; flex-direction: column; text-align: left; }
-    .card-footer-emulate .label { font-size: 0.6rem; color: rgba(255,255,255,0.4); letter-spacing: 1px; margin-bottom: 2px; }
-    .card-footer-emulate .value { font-weight: 600; font-size: 0.85rem; color: white; }
-    .code-font { font-family: monospace; letter-spacing: 0.5px; }
-
-    /* Radar */
-    .radar-container {
-        position: relative; height: 120px;
-        display: flex; flex-direction: column;
-        align-items: center; justify-content: center;
-        margin-bottom: 1.5rem;
-    }
-    .radar-circle {
-        position: absolute; border-radius: 50%;
-        border: 1px solid rgba(99,102,241,0.3);
-        animation: radar-pulse 3s infinite linear;
-        pointer-events: none; z-index: 0;
-    }
-    .ring1 { width: 50px; height: 50px; animation-delay: 0s; }
-    .ring2 { width: 50px; height: 50px; animation-delay: 1s; }
-    .ring3 { width: 50px; height: 50px; animation-delay: 2s; }
-    @@keyframes radar-pulse {
-        from { width: 40px; height: 40px; opacity: 0.8; }
-        to   { width: 140px; height: 140px; opacity: 0; }
-    }
-    .radar-icon {
-        color: var(--primary-color); z-index: 1;
-        width: 32px; height: 32px;
-        display: flex; align-items: center; justify-content: center;
-        animation: rotate-radar 6s infinite linear;
-    }
-    .radar-icon svg { width: 24px; height: 24px; }
-    @@keyframes rotate-radar { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    .transmitting-text {
-        font-weight: 700; font-size: 1rem; color: #a5b4fc;
-        margin: 0.6rem 0 0.1rem 0; z-index: 1;
-        animation: pulse-transmitting 1.5s infinite ease-in-out;
-    }
-    .transmitting-subtext { font-size: 0.75rem; color: var(--text-muted); z-index: 1; }
-    @@keyframes pulse-transmitting { 0%,100% { opacity: 0.6; } 50% { opacity: 1; } }
-
-    /* Buttons */
-    .emulate-actions { width: 100%; margin-top: 0.5rem; }
-    .btn-emulate {
-        width: 100%; border: none; padding: 0.95rem; border-radius: 12px;
-        font-weight: 600; font-size: 1rem;
-        display: flex; align-items: center; justify-content: center; gap: 0.5rem;
-        cursor: pointer; transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
-        box-sizing: border-box;
-    }
-    .btn-start-emulate {
-        background: linear-gradient(135deg, var(--primary-color), #4f46e5);
-        color: white; box-shadow: 0 4px 15px rgba(59,130,246,0.3);
-    }
-    .btn-start-emulate:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(59,130,246,0.45); }
-    .btn-stop-emulate {
-        background: linear-gradient(135deg, var(--danger-color), #b91c1c);
-        color: white; box-shadow: 0 4px 15px rgba(239,68,68,0.3);
-    }
-    .btn-stop-emulate:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(239,68,68,0.45); }
-    .btn-emulate svg { width: 18px; height: 18px; }
-
-    /* Add to game section */
-    .add-to-game-panel { text-align: left; }
-    .panel-desc { font-size: 0.83rem; color: var(--text-muted); margin: -0.5rem 0 1.1rem 0; line-height: 1.4; }
-
-    .add-name-row { display: flex; gap: 0.6rem; align-items: center; }
-    .modern-input-small {
-        flex: 1;
-        background: rgba(15,23,42,0.5);
-        border: 1px solid rgba(255,255,255,0.12);
-        border-radius: 10px; padding: 0.7rem 1rem;
-        color: white; font-size: 0.9rem; font-family: inherit;
-        transition: all 0.25s ease; box-sizing: border-box;
-    }
-    .light-theme .modern-input-small { background: rgba(255,255,255,0.8); border-color: rgba(0,0,0,0.15); color: #0f172a; }
-    .modern-input-small:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 2.5px rgba(59,130,246,0.2); }
-
-    .btn-add-to-list {
-        background: linear-gradient(135deg, var(--success-color), #047857);
-        color: white; border: none;
-        padding: 0.7rem 1rem; border-radius: 10px;
-        font-weight: 600; font-size: 0.85rem;
-        display: flex; align-items: center; gap: 0.4rem;
-        cursor: pointer; transition: all 0.2s ease;
-        white-space: nowrap; flex-shrink: 0;
-        box-shadow: 0 3px 8px rgba(16,185,129,0.25);
-    }
-    .btn-add-to-list:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-add-to-list:not(:disabled):hover { transform: translateY(-1px); }
-    .btn-add-to-list svg { width: 15px; height: 15px; }
-
-    .already-added-badge {
-        display: flex; align-items: center; gap: 0.5rem;
-        background: rgba(16,185,129,0.1);
-        border: 1px solid rgba(16,185,129,0.25);
-        border-radius: 10px; padding: 0.65rem 1rem;
-        color: #6ee7b7; font-size: 0.85rem; font-weight: 600;
-    }
-    .already-added-badge svg { width: 16px; height: 16px; color: #10b981; flex-shrink: 0; }
-    /* Adattamento schermi piccoli (es. altezza inferiore a 740px) */
-    @@media (max-height: 740px) {
-        .emulate-container { gap: 0.6rem; padding-bottom: 1rem; }
-        .virtual-card-wrapper { margin: 0.2rem 0 0.6rem; }
-        .virtual-card { height: 130px; max-width: 240px; padding: 0.8rem; border-radius: 12px; }
-        .card-chip { width: 26px; height: 18px; }
-        .card-chip::after { top: 2px; left: 5px; right: 5px; bottom: 2px; }
-        .card-logo { font-size: 0.7rem; }
-        .card-footer-emulate .value { font-size: 0.75rem; }
-        .card-footer-emulate .label { font-size: 0.5rem; }
-        .radar-container { height: 75px; margin-bottom: 0.6rem; }
-        .radar-icon { width: 24px; height: 24px; }
-        .radar-icon svg { width: 18px; height: 18px; }
-        .transmitting-text { font-size: 0.8rem; margin: 0.3rem 0 0 0; }
-        .info-banner { padding: 0.6rem 0.8rem; font-size: 0.75rem; border-radius: 10px; }
-        .glass-card-emulate { padding: 1.1rem; border-radius: 18px; }
-        .glass-card-emulate h2 { margin-bottom: 0.8rem; font-size: 0.9rem; }
-        .btn-emulate { padding: 0.75rem; font-size: 0.9rem; border-radius: 10px; }
-        .panel-desc { margin-bottom: 0.8rem; font-size: 0.75rem; }
-        .modern-input-small { padding: 0.6rem 0.8rem; font-size: 0.8rem; }
-        .btn-add-to-list { padding: 0.6rem 0.8rem; font-size: 0.8rem; }
-    }
-</style>
-
 @code {
-    private string emulatorId = "";
-    private string emulatorName = "Questo Telefono";
-    private string addName = "";
-    private bool isEmulating = false;
-    private bool alreadyInList = false;
-
-    // Key per persistere l'ID generato
-    private const string EmulatorIdKey = "emulator_fixed_id";
-
-    protected override void OnInitialized()
-    {
-        // ── PREVENZIONE CONFLITTO HCE ──
-        // Disattiviamo il lettore NFC Foreground Dispatch su questo dispositivo
-        // affinché possa agire esclusivamente come emulatore senza interferenze.
-        NfcService.StopListening();
-
-        // Carica o genera l'ID fisso dell'emulatore
-        emulatorId = Microsoft.Maui.Storage.Preferences.Default.Get(EmulatorIdKey, "");
-        if (string.IsNullOrEmpty(emulatorId))
-        {
-            emulatorId = GenerateRandomId();
-            Microsoft.Maui.Storage.Preferences.Default.Set(EmulatorIdKey, emulatorId);
-        }
-
-        // Ripristina stato emulazione
-        isEmulating = !string.IsNullOrEmpty(AppSettings.ActiveCardId)
-                      && AppSettings.ActiveCardId.Equals(emulatorId, StringComparison.OrdinalIgnoreCase);
-
-        CheckAlreadyInList();
-    }
-
-    private string GenerateRandomId()
-    {
-        var bytes = new byte[4];
-        Random.Shared.NextBytes(bytes);
-        return BitConverter.ToString(bytes).Replace("-", "").ToUpper();
-    }
-
-    private void CheckAlreadyInList()
-    {
-        var cards = AppSettings.GetCards();
-        alreadyInList = cards.Any(c => c.Id.Equals(emulatorId, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private void StartEmulating()
-    {
-        AppSettings.ActiveCardId = emulatorId;
-        isEmulating = true;
-    }
-
-    private void StopEmulating()
-    {
-        AppSettings.ActiveCardId = "";
-        isEmulating = false;
-    }
-
-    private void AddToAuthorizedList()
-    {
-        if (string.IsNullOrWhiteSpace(addName)) return;
-
-        var cards = AppSettings.GetCards();
-        if (!cards.Any(c => c.Id.Equals(emulatorId, StringComparison.OrdinalIgnoreCase)))
-        {
-            cards.Add(new VirtualCard { Name = addName.Trim(), Id = emulatorId });
-            AppSettings.SaveCards(cards);
-        }
-        alreadyInList = true;
-        addName = "";
-    }
-
-    public void Dispose()
-    {
-        // Se l'utente esce dall'emulatore, fermiamo l'emulazione per sicurezza ed evitiamo leak
-        AppSettings.ActiveCardId = "";
-    }
+    protected override void OnInitialized() => Emulation.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Emulation.Changed -= Refresh;
 }

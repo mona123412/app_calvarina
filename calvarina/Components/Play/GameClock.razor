@@ -1,0 +1,20 @@
+@inject GameSession Session
+@inject GameSignals Signals
+
+<div class="game-clock @(Big ? "big" : "")">@Labels.Time(RemainingMs())</div>
+
+@code {
+    [Parameter, EditorRequired] public GameSnapshotDto Snapshot { get; set; } = default!;
+    [Parameter] public bool Big { get; set; }
+
+    /// <summary>Tempo rimanente calcolato con l'orologio sincronizzato (uguale su tutti i telefoni).</summary>
+    private double RemainingMs()
+    {
+        var t = Snapshot.Timing;
+        double now = Session.Clock.ServerNowMs;
+        if (Snapshot.Phase == GamePhase.InGame && t.EndAtMs is double end) return end - now;
+        if (Snapshot.Phase == GamePhase.Countdown && Signals.HasLocallyStarted(Snapshot) && t.StartAtMs is double start)
+            return start + t.RemainingMs - now;
+        return t.RemainingMs;
+    }
+}

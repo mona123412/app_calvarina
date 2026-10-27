@@ -1,225 +1,53 @@
 @page "/endgame"
-@inject NavigationManager NavManager
-@inject GameState GameState
-@inject IJSRuntime JS
-@inject SettingsService AppSettings
-@inject GameManagementService GameMgmt
-@inject INativeSoundPlayer NativeSound
-@implements IDisposable
+@inherits SessionComponentBase
 
-<div class="screen-center fade-in">
-    <div class="glass-card">
-        <h1 class="title @(outcomeClass)">@title</h1>
-        <p class="subtitle">@subtitle</p>
+<div class="screen fade-in">
+    @if (View is { } view && view.Snapshot.Results is { } r)
+    {
+        var winners = r.WinnerTeamIds.Select(id => view.Team(id)).Where(t => t != null).ToList();
+        bool iWon = r.WinnerTeamIds.Contains(Session.TeamId);
+        var me = r.Devices.FirstOrDefault(d => d.Name == Session.DeviceName);
 
-        @if (results == null)
+        <div class="winner-banner" style="--team-color:@(winners.Count == 1 ? winners[0]!.Color : "#374151")">
+            @if (!r.Valid) { <span>PARTITA ANNULLATA</span> }
+            else if (winners.Count == 0) { <span>PAREGGIO</span> }
+            else { <span>VINCE @string.Join(" E ", winners.Select(w => w!.Name.ToUpperInvariant()))</span> }
+        </div>
+
+        @if (r.Valid && winners.Count > 0)
         {
-            <div class="loading">Caricamento risultati...</div>
+            <p class="center-text" style="font-size:1.2rem;font-weight:800">@(iWon ? "Hai vinto! 🏆" : "Hai perso.")</p>
         }
-        else if (!results.Valid || results.EndReason == "emergency_stop")
-        {
-            <div class="emergency-box">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="warn-icon">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                    <line x1="12" y1="9" x2="12" y2="13"></line>
-                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                </svg>
-                <span>Partita interrotta per <b>emergenza</b>.</span>
-                <span class="sub">Nessun risultato valido registrato.</span>
-            </div>
-        }
-        else
-        {
-            @if (results.Mode == "bomb")
-            {
-                <div class="summary-box">
-                    @if (results.EndReason == "defused")
+
+        <div class="glass-card">
+            <h2>@Labels.Reason(r.Reason) · @Labels.Time(r.DurationSeconds * 1000)</h2>
+            <table class="results-table">
+                <thead><tr><th>Squadra</th><th>@r.ScoreLabel</th><th>Morti</th><th>Catture</th></tr></thead>
+                <tbody>
+                    @foreach (var t in r.Teams)
                     {
-                        <span>Bomba disinnescata dopo <b>@results.DefuseTimeSec s</b></span>
+                        <tr>
+                            <td><span class="team-pill" style="--team-color:@t.Color">@t.Name</span></td>
+                            <td>@t.Score</td>
+                            <td>@t.Deaths</td>
+                            <td>@t.Captures</td>
+                        </tr>
                     }
-                    else
-                    {
-                        <span class="outtime">Fuori tempo: la bomba è esplosa</span>
-                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (me != null)
+        {
+            <div class="glass-card">
+                <h2>Le tue statistiche</h2>
+                <div class="stat-row">
+                    <div class="stat"><div class="value">@me.Deaths</div><div class="label">morti</div></div>
+                    <div class="stat"><div class="value">@me.Captures</div><div class="label">catture</div></div>
                 </div>
-            }
-
-            <div class="stats-container mt-4 mb-4">
-                @foreach (var t in results.Teams)
-                {
-                    <div class="team-row @(t.Team == GameMgmt.PlayerTeam ? "my-team" : "")">
-                        <span class="team-dot @GetTeamDot(t.Team)"></span>
-                        <span class="team-name">@t.TeamName</span>
-                        <span class="team-detail">@GetTeamDetail(t)</span>
-                        <span class="team-result @(t.Winner ? "win" : "lose")">
-                            @switch (t.Result)
-                            {
-                                case "vittoria": <b>VITTORIA</b> break;
-                                case "sconfitta": <b>SCONFITTA</b> break;
-                                default: <b>PAREGGIO</b> break;
-                            }
-                        </span>
-                    </div>
-                }
             </div>
         }
 
-        <button class="btn-modern btn-primary mt-4" @onclick="Continua">
-            <span>OK</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-        </button>
-    </div>
+        <button class="btn btn-primary btn-huge" @onclick="() => Flow.CloseResults(view.Snapshot.GameId)">Torna alla lobby</button>
+    }
 </div>
-
-<style>
-    .title { font-size: 1.8rem; font-weight: 800; margin: 0; text-align: center; }
-    .title.win { color: #6ee7b7; text-shadow: 0 0 20px rgba(16,185,129,0.4); }
-    .title.lose { color: #fca5a5; }
-    .title.neutral { color: var(--text-main); }
-    .subtitle { text-align: center; color: var(--text-muted); margin: 0.3rem 0 0; font-size: 0.9rem; }
-
-    .stats-container {
-        background: rgba(0, 0, 0, 0.25);
-        border-radius: 16px;
-        padding: 1rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.6rem;
-    }
-
-    .team-row {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        padding: 0.7rem 0.8rem;
-        border-radius: 12px;
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.06);
-    }
-    .team-row.my-team {
-        background: rgba(242,105,70,0.12);
-        border-color: rgba(242,105,70,0.3);
-    }
-
-    .team-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-    .team-dot.red { background: #ef4444; }
-    .team-dot.blue { background: #3b82f6; }
-    .team-dot.yellow { background: #eab308; }
-    .team-dot.purple { background: #a855f7; }
-
-    .team-name { flex: 1; font-weight: 600; color: var(--text-main); }
-    .team-detail { font-size: 0.85rem; color: var(--text-muted); }
-    .team-result { font-size: 0.8rem; }
-    .team-result.win { color: #6ee7b7; }
-    .team-result.lose { color: #fca5a5; }
-
-    .summary-box {
-        text-align: center;
-        padding: 0.8rem;
-        border-radius: 12px;
-        background: rgba(234,179,8,0.12);
-        border: 1px solid rgba(234,179,8,0.3);
-        color: #fde047;
-        font-weight: 600;
-        font-size: 0.95rem;
-        margin-top: 0.8rem;
-    }
-    .summary-box .outtime { color: #fca5a5; }
-
-    .emergency-box {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.4rem;
-        text-align: center;
-        padding: 1.2rem;
-        border-radius: 14px;
-        background: rgba(239,68,68,0.1);
-        border: 1px solid rgba(239,68,68,0.3);
-        color: #fca5a5;
-        margin-top: 1rem;
-    }
-    .warn-icon { width: 28px; height: 28px; }
-    .emergency-box .sub { font-size: 0.8rem; color: var(--text-muted); }
-
-    .loading { text-align: center; color: var(--text-muted); padding: 2rem; }
-</style>
-
-@code {
-    private ApiKit.Models.GameResultsResponse? results;
-    private string title = "Risultati";
-    private string subtitle = "";
-    private string outcomeClass = "neutral";
-
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (firstRender && AppSettings.SoundEnabled)
-            NativeSound.PlayWhistleEnd();
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        results = await GameMgmt.GetResultsAsync();
-        if (results == null)
-        {
-            title = "Connessione persa";
-            subtitle = "Impossibile recuperare i risultati.";
-            outcomeClass = "lose";
-            return;
-        }
-
-        if (!results.Valid || results.EndReason == "emergency_stop")
-        {
-            title = "Partita Interrotta";
-            subtitle = "Stop di emergenza";
-            outcomeClass = "lose";
-            return;
-        }
-
-        var my = results.Teams.FirstOrDefault(t => t.Team == GameMgmt.PlayerTeam);
-        if (my != null)
-        {
-            bool win = my.Winner;
-            title = win ? "Vittoria!" : "Sconfitta";
-            subtitle = win ? "La tua squadra ha vinto!" : "La tua squadra ha perso";
-            outcomeClass = win ? "win" : "lose";
-        }
-        else
-        {
-            title = "Risultati";
-            subtitle = "Partita terminata";
-        }
-    }
-
-    private string GetTeamDetail(ApiKit.Models.TeamResult t) => results?.Mode switch
-    {
-        "deathmatch" => $"{t.Deaths} morti",
-        "catturabandiera" => $"{t.Flags} bandiere",
-        "dominio" => $"{FormatHeld(t.HeldSeconds)}",
-        "bomb" => "—",
-        _ => ""
-    } ?? "";
-
-    private static string FormatHeld(long sec)
-    {
-        var ts = TimeSpan.FromSeconds(sec);
-        return $"{(int)ts.TotalMinutes}:{ts.Seconds:D2}";
-    }
-
-    private static string GetTeamDot(int team) => team switch
-    {
-        1 => "red", 2 => "blue", 3 => "yellow", 4 => "purple", _ => "blue"
-    };
-
-    private async Task Continua()
-    {
-        await AppSettings.PlaySound(JS, "SoundService.click");
-        try { await GameMgmt.ConfirmResultsOkAsync(); } catch { }
-        NavManager.NavigateTo("/lobby", replace: true);
-    }
-
-    public void Dispose() { }
-}

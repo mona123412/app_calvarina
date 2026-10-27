@@ -1,165 +1,49 @@
 @page "/pregame"
-@inject NavigationManager NavManager
-@inject GameState GameState
-@inject IJSRuntime JS
-@implements IDisposable
-@inject SettingsService AppSettings
+@inherits SessionComponentBase
 
-<div class="screen-center fade-in">
-    <div class="glass-card game-card">
-        <header class="settings-header">
-            <h1>@GameState.TeamName</h1>
-        </header>
-        <p>Clicca il grande bottone verde quando sei pronto.</p>
-        <p class="subtitle">Riclicca se hai problemi per fermare l'avvio.</p>
-        
-        <button class="big-action-btn @(isReady ? "ready" : "not-ready")" @onclick="ToggleReady">
-            <div class="btn-content">
-                @if (isReady)
-                {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                    </svg>
-                    <span>Pronto! (Ferma)</span>
-                }
-                else
-                {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                    </svg>
-                    <span>Sono Pronto</span>
-                }
-            </div>
+<div class="screen fade-in">
+    @if (View is { } view)
+    {
+        var snapshot = view.Snapshot;
+        bool ready = view.Me?.Ready == true;
+        bool waitingCards = snapshot.CardsRequired && view.Me?.CardsVersion != snapshot.CardsVersion;
+        bool resumed = snapshot.Timing.RemainingMs < snapshot.Timing.DurationMs;
+
+        <div class="row">
+            <span class="team-pill" style="--team-color:@view.ColorOf(Session.TeamId)">@view.MyTeam?.Name</span>
+            <span class="spacer"></span>
+            <span class="muted">@Labels.Mode(snapshot.Settings.Mode)</span>
+        </div>
+
+        <div class="glass-card center-text">
+            <h2 style="margin-bottom:0.3rem">@(resumed ? "Round fermato" : "Preparazione")</h2>
+            <p class="muted">@(resumed ? $"Tempo rimanente {Labels.Time(snapshot.Timing.RemainingMs)}: preparatevi a ripartire." : "Quando tutti sono pronti parte il conto alla rovescia.")</p>
+        </div>
+
+        @if (waitingCards)
+        {
+            <div class="glass-card center-text"><p class="muted pulse">In attesa dell'elenco carte dal server...</p></div>
+        }
+
+        <button class="big-round @(ready ? "ready" : "not-ready")" disabled="@waitingCards" @onclick="() => Session.SetReady(!ready)">
+            @(ready ? "PRONTO ✓" : "SONO PRONTO")
         </button>
 
-        @if (isReady)
+        <div class="glass-card stack">
+            <TeamList View="view" MyDeviceId="Session.DeviceId" ShowReady="true" ShowCheckIn="true" />
+        </div>
+
+        @if (snapshot.Phase == GamePhase.Countdown && snapshot.Timing.StartAtMs is double startAt)
         {
-            <div class="countdown-container mt-4">
-                <div class="countdown-number">@countdownSeconds</div>
-                <div class="progress-bar-container">
-                    <div class="progress-bar-pregame" style="animation-play-state: @(isReady ? "running" : "paused");"></div>
-                </div>
+            <div class="overlay countdown-overlay">
+                <p class="muted" style="font-size:1.2rem">La partita inizia tra</p>
+                <div class="countdown-number">@Math.Max(0, Math.Ceiling((startAt - Session.Clock.ServerNowMs) / 1000))</div>
+                <button class="btn btn-warning btn-huge" style="max-width:320px" @onclick="Session.CancelCountdown">FERMA</button>
             </div>
-            <p class="mt-2 text-sm" style="color: var(--success-color); font-weight: 600;">Partenza in corso...</p>
         }
-    </div>
+    }
 </div>
 
-<style>
-    .settings-header {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 0.75rem;
-    }
-    .settings-header h1 {
-        font-size: 1.4rem;
-        font-weight: 800;
-        margin: 0;
-        color: var(--text-main);
-    }
-
-    .countdown-container {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        margin: 1rem 0;
-    }
-
-    .countdown-number {
-        font-size: 4.5rem;
-        font-weight: 900;
-        color: var(--success-color);
-        text-shadow: 0 0 25px rgba(16, 185, 129, 0.4);
-        margin-bottom: 0.5rem;
-        line-height: 1;
-        animation: pulseCount 1s ease-in-out infinite;
-    }
-
-    .progress-bar-pregame {
-        height: 100%;
-        background: linear-gradient(90deg, var(--success-color), #3b82f6);
-        border-radius: 99px;
-        width: 0%;
-        animation: loadProgressPregame 5s linear forwards;
-    }
-
-    @@keyframes pulseCount {
-        0% { transform: scale(1); opacity: 1; }
-        50% { transform: scale(1.15); opacity: 0.8; }
-        100% { transform: scale(1); opacity: 1; }
-    }
-
-    @@keyframes loadProgressPregame {
-        from { width: 0%; }
-        to { width: 100%; }
-    }
-</style>
-
 @code {
-    private bool isReady = false;
-    private int countdownSeconds = 5;
-    private System.Timers.Timer? _syncTimer;
-
-    protected override void OnInitialized()
-    {
-        GameState.PauseTimer();
-    }
-
-    private async Task ToggleReady()
-    {
-        await AppSettings.PlaySound(JS, "SoundService.click");
-        isReady = !isReady;
-
-        if (isReady)
-        {
-            // Start polling the server for countdown state
-            countdownSeconds = 5;
-            _syncTimer = new System.Timers.Timer(100);
-            _syncTimer.Elapsed += async (s, e) =>
-            {
-                await InvokeAsync(() =>
-                {
-                    // The countdown is driven by the server (status.countdown + countdown_start_ms)
-                    // The Lobby page handles the actual countdown display.
-                    // When countdown reaches 0, the server transitions to in_game and
-                    // GameManagementService fires OnGameStarted -> Lobby navigates to /play
-                    // We just show a visual countdown here.
-                    if (countdownSeconds > 0)
-                    {
-                        // Use server time if available via GameMgmt
-                        countdownSeconds--;
-                        StateHasChanged();
-                    }
-                    else
-                    {
-                        _syncTimer?.Stop();
-                        StateHasChanged();
-                    }
-                });
-            };
-            _syncTimer.Start();
-
-            // Trigger server-side ready (this will start countdown if all ready)
-            // The Lobby page handles the actual server communication.
-            // We just need to play the local countdown.
-            await Task.Delay(5000);
-            if (isReady)
-            {
-                await AppSettings.PlaySound(JS, "SoundService.playGameStartBuzzer");
-                NavManager.NavigateTo("/play", replace: true);
-            }
-        }
-        else
-        {
-            _syncTimer?.Stop();
-            countdownSeconds = 5;
-        }
-    }
-
-    public void Dispose()
-    {
-        _syncTimer?.Stop();
-        _syncTimer?.Dispose();
-    }
+    protected override int RefreshIntervalMs => 100;
 }

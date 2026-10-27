@@ -1,0 +1,16 @@
+@inject NavigationManager Nav
+
+<button class="back-btn" @onclick="GoBack" aria-label="Indietro">←</button>
+
+@code {
+    /// <summary>Pagina di destinazione (di default la home).</summary>
+    [Parameter] public string Target { get; set; } = "/";
+    /// <summary>Azione da eseguire prima di tornare indietro (es. disconnettersi).</summary>
+    [Parameter] public EventCallback BeforeNavigate { get; set; }
+
+    private async Task GoBack()
+    {
+        if (BeforeNavigate.HasDelegate) await BeforeNavigate.InvokeAsync();
+        Nav.NavigateTo(Target);
+    }
+}
