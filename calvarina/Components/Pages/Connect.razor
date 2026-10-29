@@ -46,6 +46,6 @@
         if (_error != null) return;
 
         Preferences.LastServerAddress = _address.Trim();
-        Nav.NavigateTo("/join");
+        Nav.NavigateTo("/join", replace: true);
     }
 }

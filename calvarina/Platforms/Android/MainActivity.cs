@@ -50,6 +50,12 @@ public class MainActivity : MauiAppCompatActivity
         Nfc?.StopListening();
     }
 
+    protected override void OnStop()
+    {
+        base.OnStop();
+        KioskMode.Left();
+    }
+
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);

@@ -11,6 +11,6 @@
     private async Task GoBack()
     {
         if (BeforeNavigate.HasDelegate) await BeforeNavigate.InvokeAsync();
-        Nav.NavigateTo(Target);
+        Nav.NavigateTo(Target, replace: true);
     }
 }
