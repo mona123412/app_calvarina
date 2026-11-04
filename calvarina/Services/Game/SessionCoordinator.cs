@@ -76,7 +76,10 @@ public sealed class SessionCoordinator
         switch (evt.Kind)
         {
             case GameEventKinds.FlagCaptured: _sound.FlagCaptured(); break;
-            case GameEventKinds.BombArmed: _sound.Alarm(); break;
+            case GameEventKinds.BombArmed:
+                if (_session.Snapshot?.Settings.Bomb.AlarmOnDevices != false) _sound.Alarm();
+                break;
+            case GameEventKinds.BombArming:
             case GameEventKinds.DominationChanged:
             case GameEventKinds.CountdownCancelled: _sound.Beep(); break;
         }

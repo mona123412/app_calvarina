@@ -5,34 +5,58 @@
 @{
     var settings = View.Snapshot.Settings.CaptureFlag;
     var flags = View.Snapshot.Flags;
+    bool scattered = settings.FlagType == FlagType.Scattered;
+    var myCodes = Session.PrivateInfo.GameId == View.Snapshot.GameId ? Session.PrivateInfo.FlagCodes : new();
 }
 
-<div class="glass-card center-text stack">
-    @if (settings.UseNfc)
-    {
+@if (settings.UseNfc)
+{
+    <div class="glass-card center-text stack">
         <p style="font-size:2.6rem" class="pulse">🚩</p>
         <p class="muted">Porta la bandiera in base e avvicinala al telefono.</p>
         <NfcListener OnCard="OnCard" />
-    }
-    else
+    </div>
+}
+else
+{
+    @if (myCodes.Count > 0)
     {
-        <p class="muted">Scrivi il codice della bandiera catturata.</p>
+        <div class="glass-card center-text">
+            <p class="muted">@(myCodes.Count == 1 ? "Il codice della tua bandiera: proteggilo!" : "I codici delle tue bandiere: proteggili!")</p>
+            @foreach (var flag in myCodes)
+            {
+                <div class="secret-code @(flag.Captured ? "taken" : "")">@flag.Code</div>
+                @if (flag.Captured)
+                {
+                    <p style="color:@View.ColorOf(flag.CapturedByTeamId);font-weight:800">Rubata dalla squadra @View.Team(flag.CapturedByTeamId)?.Name</p>
+                }
+            }
+        </div>
+    }
+    <div class="glass-card center-text stack">
+        <p class="muted">@(scattered
+            ? "Hai trovato una bandiera? Scrivi il codice mostrato sulla pagina di gioco."
+            : "Hai rubato una bandiera? Scrivi il codice letto sul telefono avversario.")</p>
         <input class="input code" inputmode="numeric" maxlength="6" @bind="_code" @bind:event="oninput" />
         <button class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_code)" @onclick="SendCode">Cattura</button>
-    }
-</div>
+    </div>
+}
 
 @if (flags != null)
 {
-    <div class="stat-row">
-        @foreach (var (team, _) in View.TeamsWithDevices())
-        {
-            <div class="stat" style="border-top:4px solid @team.Color">
-                <div class="value">@flags.Scores.GetValueOrDefault(team.Id)</div>
-                <div class="label">bandiere @team.Name</div>
-            </div>
-        }
-    </div>
+    @if (flags.Scores.Count > 0)
+    {
+        <div class="stat-row">
+            @foreach (var (teamId, score) in flags.Scores)
+            {
+                var team = View.Team(teamId);
+                <div class="stat" style="border-top:4px solid @(team?.Color ?? "#6b7280")">
+                    <div class="value">@score</div>
+                    <div class="label">bandiere @team?.Name</div>
+                </div>
+            }
+        </div>
+    }
     <div class="row" style="flex-wrap:wrap;justify-content:center">
         @foreach (var flag in flags.Flags)
         {

@@ -32,7 +32,8 @@
             <button class="btn btn-danger btn-huge" @onclick="Emulation.Stop">Disattiva carta</button>
             <div class="glass-card">
                 <p class="muted">Il telefono risponde come una carta NFC con l'identificativo qui sopra. Continua a funzionare
-                    anche se lasci questa schermata o metti l'app in secondo piano: lo schermo resta acceso finché la carta è attiva.</p>
+                    anche con l'app in secondo piano (lo schermo resta acceso), ma si spegne quando lasci questa schermata:
+                    il telefono non può fare da carta e giocare nello stesso momento.</p>
             </div>
         }
         else
@@ -49,5 +50,11 @@
 @code {
     protected override void OnInitialized() => Emulation.Changed += Refresh;
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
-    public void Dispose() => Emulation.Changed -= Refresh;
+
+    /// <summary>Uscendo da questa schermata la carta si spegne: il telefono fa una cosa sola alla volta.</summary>
+    public void Dispose()
+    {
+        Emulation.Changed -= Refresh;
+        if (Emulation.IsActive) Emulation.Stop();
+    }
 }

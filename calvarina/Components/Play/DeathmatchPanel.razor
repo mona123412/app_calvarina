@@ -7,8 +7,10 @@
     <div class="stat"><div class="value">@(View.Me?.Deaths ?? 0)</div><div class="label">le tue morti</div></div>
     @foreach (var (team, devices) in View.TeamsWithDevices())
     {
+        @* Le morti di una squadra si vedono solo se le impostazioni lo permettono (il server le toglie). *@
+        if (devices.Any(d => d.Deaths == null)) continue;
         <div class="stat" style="border-top:4px solid @team.Color">
-            <div class="value">@devices.Sum(d => d.Deaths)</div>
+            <div class="value">@devices.Sum(d => d.Deaths ?? 0)</div>
             <div class="label">morti @team.Name</div>
         </div>
     }

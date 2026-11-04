@@ -31,6 +31,8 @@ public sealed class GameSession
     public Uri? ServerUri { get; private set; }
     public bool IsConnected => _realtime.IsConnected;
     public GameSnapshotDto? Snapshot { get; private set; }
+    /// <summary>Dati riservati a questo telefono (es. il codice della sua bandiera), aggiornati con ogni snapshot.</summary>
+    public PrivateInfoMessage PrivateInfo { get; private set; } = new();
 
     public int? DeviceId { get; private set; }
     public string? ResumeToken { get; private set; }
@@ -73,6 +75,7 @@ public sealed class GameSession
         await _realtime.StopAsync();
         ServerUri = null;
         Snapshot = null;
+        PrivateInfo = new PrivateInfoMessage();
         ConnectionChanged?.Invoke();
     }
 
@@ -142,6 +145,13 @@ public sealed class GameSession
                 }
                 break;
 
+            case MessageTypes.PrivateInfo:
+                if (RealtimeJson.Read<PrivateInfoMessage>(e) is { } info)
+                {
+                    PrivateInfo = info;
+                    SnapshotChanged?.Invoke();
+                }
+                break;
             case MessageTypes.Joined:
                 if (RealtimeJson.Read<JoinedMessage>(e) is { } joined)
                 {

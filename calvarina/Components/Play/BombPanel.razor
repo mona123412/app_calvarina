@@ -4,6 +4,7 @@
     var bomb = View.Snapshot.Bomb;
     var settings = View.Snapshot.Settings.Bomb;
     bool attacker = Session.TeamId == settings.AttackerTeamId;
+    var armCode = Session.PrivateInfo.GameId == View.Snapshot.GameId ? Session.PrivateInfo.BombArmCode : null;
 }
 
 @if (bomb?.Status == BombStatus.Armed)
@@ -11,11 +12,19 @@
     <div class="glass-card center-text">
         <p style="font-size:3rem">💣</p>
         <h2>BOMBA INNESCATA</h2>
-        @if (bomb.ShowTimerOnDevices && bomb.ExplodeAtMs is double explodeAt)
+        @if (bomb.ExplodeAtMs is double explodeAt)
         {
             <div class="game-clock big" style="color:var(--danger)">@Labels.Time(explodeAt - Session.Clock.ServerNowMs)</div>
         }
         <p class="muted">@(attacker ? "Difendete la bomba!" : "Disinnescatela!")</p>
+    </div>
+}
+else if (bomb?.Status == BombStatus.Arming)
+{
+    <div class="glass-card center-text">
+        <p style="font-size:3rem" class="pulse">💣</p>
+        <h2>INNESCO IN CORSO</h2>
+        <p class="muted">@(attacker ? "Completate la prova di innesco sulla pagina di gioco!" : "Gli attaccanti stanno innescando la bomba: fermateli!")</p>
     </div>
 }
 else
@@ -29,6 +38,13 @@ else
             <NfcListener OnCard="Session.ArmBomb" />
         }
     </div>
+    @if (armCode != null)
+    {
+        <div class="glass-card center-text">
+            <p class="muted">Codice di innesco: inseriscilo nella pagina di gioco, alla bomba.</p>
+            <div class="secret-code">@armCode</div>
+        </div>
+    }
 }
 
 @code {

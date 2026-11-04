@@ -1,6 +1,7 @@
 @page "/"
 @inject GameFlowState Flow
 @inject IDeviceControl Device
+@inject EmulationService Emulation
 
 <div class="screen center fade-in">
     <div class="brand">
@@ -30,6 +31,12 @@
 @code {
     [Inject] private NavigationManager Nav { get; set; } = default!;
     private bool _confirmExit;
+
+    /// <summary>Se la carta era rimasta attiva (es. app riavviata da Android), si torna alla sua schermata.</summary>
+    protected override void OnInitialized()
+    {
+        if (Emulation.IsActive) Nav.NavigateTo("/emulate", replace: true);
+    }
 
     private void Go(string route)
     {

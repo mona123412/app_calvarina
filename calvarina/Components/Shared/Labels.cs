@@ -38,8 +38,11 @@ public static class Labels
                 yield return s.Domination.Scoring == DominationScoring.Exponential
                     ? $"Punti esponenziali (raddoppio ogni {s.Domination.ExponentStepSeconds}s di possesso)"
                     : "Un punto per ogni secondo di possesso";
+                if (s.Domination.DecayEnabled)
+                    yield return $"Il punto torna libero {s.Domination.DecaySeconds}s dopo l'ultimo clic";
                 break;
             case GameMode.Bomb:
+                if (s.Bomb.Arm.Method != BombChallengeMethod.None) yield return "Per innescarla serve una prova sulla pagina di gioco";
                 yield return s.Bomb.EndOnArm ? "La partita finisce all'innesco" : $"Esplosione {s.Bomb.FuseSeconds}s dopo l'innesco";
                 break;
         }

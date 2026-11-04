@@ -1,3 +1,5 @@
+@inject GameSession Session
+
 @{
     var dom = View.Snapshot.Domination;
     var holder = View.Team(dom?.HolderTeamId);
@@ -7,7 +9,12 @@
     @(holder == null ? "PUNTO LIBERO" : $"DOMINIO {holder.Name.ToUpperInvariant()}")
 </div>
 
-@if (dom != null)
+@if (dom?.DecayAtMs is double decayAt)
+{
+    <div class="domination-decay">Il punto torna libero tra @Labels.Time(decayAt - Session.Clock.ServerNowMs)</div>
+}
+
+@if (dom != null && dom.Scores.Count > 0)
 {
     <div class="stat-row">
         @foreach (var (teamId, score) in dom.Scores)

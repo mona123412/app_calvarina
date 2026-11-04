@@ -15,6 +15,7 @@ public sealed class AndroidSoundPlayer : ISoundPlayer
     private MediaPlayer? _endWhistle;
     private ToneGenerator? _tones;
     private string? _flagWavPath;
+    private string? _alarmWavPath;
 
     public void PrepareWhistles()
     {
@@ -30,13 +31,17 @@ public sealed class AndroidSoundPlayer : ISoundPlayer
 
     public void PlayShot() => PlayOnce(Resource.Raw.singolo_colpo_ak);
 
-    public void PlayFlagCaptured()
+    public void PlayFlagCaptured() => PlayFile(() => _flagWavPath ??= FlagChime.EnsureFile(AndroidApp.Context));
+
+    public void PlayAlarm() => PlayFile(() => _alarmWavPath ??= AlarmSiren.EnsureFile(AndroidApp.Context));
+
+    /// <summary>Suona un file generato dall'app (creato alla prima richiesta).</summary>
+    private static void PlayFile(Func<string> path)
     {
         try
         {
-            _flagWavPath ??= FlagChime.EnsureFile(AndroidApp.Context);
             var mp = new MediaPlayer();
-            mp.SetDataSource(_flagWavPath);
+            mp.SetDataSource(path());
             mp.Prepare();
             mp.Completion += (s, _) => (s as MediaPlayer)?.Release();
             mp.Start();
@@ -45,7 +50,6 @@ public sealed class AndroidSoundPlayer : ISoundPlayer
     }
 
     public void PlayBeep() => Tone(global::Android.Media.Tone.PropBeep, 150);
-    public void PlayAlarm() => Tone(global::Android.Media.Tone.CdmaAlertCallGuard, 700);
     public void PlaySuccess() => Tone(global::Android.Media.Tone.PropAck, 200);
     public void PlayError() => Tone(global::Android.Media.Tone.PropNack, 300);
 

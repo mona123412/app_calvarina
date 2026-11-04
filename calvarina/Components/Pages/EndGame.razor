@@ -7,6 +7,7 @@
         var winners = r.WinnerTeamIds.Select(id => view.Team(id)).Where(t => t != null).ToList();
         bool iWon = r.WinnerTeamIds.Contains(Session.TeamId);
         var me = r.Devices.FirstOrDefault(d => d.Name == Session.DeviceName);
+        int attackerId = view.Snapshot.Settings.Bomb.AttackerTeamId;
 
         <div class="winner-banner" style="--team-color:@(winners.Count == 1 ? winners[0]!.Color : "#374151")">
             @if (!r.Valid) { <span>PARTITA ANNULLATA</span> }
@@ -21,29 +22,43 @@
 
         <div class="glass-card">
             <h2>@Labels.Reason(r.Reason) · @Labels.Time(r.DurationSeconds * 1000)</h2>
+            @* Solo i dati che hanno senso per la modalità giocata. *@
             <table class="results-table">
-                <thead><tr><th>Squadra</th><th>@r.ScoreLabel</th><th>Morti</th><th>Catture</th></tr></thead>
+                <thead>
+                    <tr>
+                        <th>Squadra</th>
+                        @if (r.Mode == GameMode.Bomb) { <th>Ruolo</th><th>Esito</th> }
+                        else { <th>@r.ScoreLabel</th> }
+                        @if (r.Mode == GameMode.CaptureFlag) { <th>Catture</th> }
+                    </tr>
+                </thead>
                 <tbody>
                     @foreach (var t in r.Teams)
                     {
                         <tr>
                             <td><span class="team-pill" style="--team-color:@t.Color">@t.Name</span></td>
-                            <td>@t.Score</td>
-                            <td>@t.Deaths</td>
-                            <td>@t.Captures</td>
+                            @if (r.Mode == GameMode.Bomb)
+                            {
+                                <td>@(t.TeamId == attackerId ? "Attaccanti" : "Difensori")</td>
+                                <td>@(r.WinnerTeamIds.Contains(t.TeamId) ? "Vince" : r.Valid ? "Perde" : "—")</td>
+                            }
+                            else
+                            {
+                                <td>@t.Score</td>
+                            }
+                            @if (r.Mode == GameMode.CaptureFlag) { <td>@t.Captures</td> }
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
 
-        @if (me != null)
+        @if (me != null && PersonalStat(r.Mode, me) is { } stat)
         {
             <div class="glass-card">
                 <h2>Le tue statistiche</h2>
                 <div class="stat-row">
-                    <div class="stat"><div class="value">@me.Deaths</div><div class="label">morti</div></div>
-                    <div class="stat"><div class="value">@me.Captures</div><div class="label">catture</div></div>
+                    <div class="stat"><div class="value">@stat.Value</div><div class="label">@stat.Label</div></div>
                 </div>
             </div>
         }
@@ -51,3 +66,13 @@
         <button class="btn btn-primary btn-huge" @onclick="() => Flow.CloseResults(view.Snapshot.GameId)">Torna alla lobby</button>
     }
 </div>
+
+@code {
+    /// <summary>Dato personale utile per la modalità (nessuno per dominio e bomba).</summary>
+    private static (int Value, string Label)? PersonalStat(GameMode mode, DeviceResultDto me) => mode switch
+    {
+        GameMode.Deathmatch => (me.Deaths, "morti"),
+        GameMode.CaptureFlag => (me.Captures, "bandiere catturate"),
+        _ => null
+    };
+}
