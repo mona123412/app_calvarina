@@ -21,8 +21,8 @@
         <ApplicationTitle>Calvarina</ApplicationTitle>
         <!-- ID definitivo: da non cambiare più. Con un altro ID Android la considera un'app diversa e non aggiorna quella installata. -->
         <ApplicationId>io.github.mona123412.calvarina</ApplicationId>
-        <ApplicationDisplayVersion>2.0</ApplicationDisplayVersion>
-        <ApplicationVersion>2</ApplicationVersion>
+        <ApplicationDisplayVersion>2.0.1</ApplicationDisplayVersion>
+        <ApplicationVersion>3</ApplicationVersion>
 
         <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
         <AndroidPackageFormat>apk</AndroidPackageFormat>
@@ -60,6 +60,9 @@
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+        <!-- Arriverebbe da sola con WebView.Maui, ma nella 10.0.0, che ha una vulnerabilità (CVE-2026-136568).
+             Si può togliere quando MAUI chiederà già la 10.0.16 o una versione successiva. -->
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebView" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>
