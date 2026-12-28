@@ -361,3 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Chiavi di firma dell'APK: non vanno mai pubblicate
+*.keystore
+*.jks
