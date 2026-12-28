@@ -1,6 +1,16 @@
-# Calvarina — app telefono (Android)
+# Calvarina, app Android
 
-App MAUI Blazor per i giocatori. Si collega all'app-server (`../../calvarina_server`).
+App dei giocatori per le partite di softair, gratis e open source (GPL-3.0).
+
+Il telefono si collega al server di Calvarina sulla stessa Wi-Fi, o all'hotspot di un telefono, e la partita parte
+per tutti nello stesso istante. Modalità: Deathmatch, Cattura la bandiera, Dominio e Bomba.
+Serve Android 7.0 o superiore, a 64 bit. L'NFC è facoltativo: senza si usano i codici numerici.
+
+**Sito, guida e download:** https://mona123412.github.io/calvarina-sito/
+
+Da sola l'app non basta: serve anche il server, che è in [calvarina_server](https://github.com/mona123412/calvarina_server).
+
+Fatto dai Muddy Fighters, Vicenza.
 
 ## Progetti
 
