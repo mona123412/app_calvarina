@@ -364,3 +364,4 @@ FodyWeavers.xsd
 # Chiavi di firma dell'APK: non vanno mai pubblicate
 *.keystore
 *.jks
+firma.props

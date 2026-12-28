@@ -25,6 +25,23 @@ App MAUI Blazor per i giocatori. Si collega all'app-server (`../../calvarina_ser
 
 ## Compilazione
 
+Serve anche il repository del server, perché due progetti sono condivisi. Le cartelle devono stare così:
+
+```
+cartella/
+├── calvarina_server/
+└── app_calvarina_1.0/app_calvarina/
+```
+
 ```bash
 dotnet build calvarina/calvarina.csproj -c Release
 ```
+
+L'APK esce firmato con la chiave di prova del tuo PC. Per distribuirlo serve una chiave propria, da tenere fuori dal
+repository: si passa con `-p:CalvarinaFirma=percorso/firma.props` (vedi i commenti in `calvarina.csproj`).
+
+## Licenza
+
+GPL-3.0, vedi [LICENSE](LICENSE). Puoi usare, modificare e ridistribuire l'app; se distribuisci una versione modificata
+devi pubblicarne il codice con la stessa licenza.
+Le librerie usate sono elencate in [LICENZE-DI-TERZI.txt](LICENZE-DI-TERZI.txt), i suoni in [SUONI.md](SUONI.md).

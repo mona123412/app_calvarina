@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fucile dello splash, disegnato da zero per Calvarina (GPL-3.0 come il resto del progetto). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="512dp"
+    android:height="512dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group android:rotation="-45" android:pivotX="256" android:pivotY="256">
+        <path android:fillColor="#FF000000" android:pathData="M-46,240 L56,230 L56,262 L-28,304 Q-36,308 -40,300 L-52,248 Q-53,241 -46,240 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M62,226 Q64,218 74,217 L244,217 Q252,217 254,224 L254,268 L62,268 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M260,208 L278,208 L286,218 L286,226 L260,226 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M292,217 L414,217 L414,227 L292,227 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M260,232 L396,232 Q402,232 402,238 L402,252 Q402,258 396,259 L276,266 L260,266 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M420,212 L438,217 L446,234 L446,252 L420,252 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M408,238 L560,238 L560,248 L408,248 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M500,234 L506,204 L516,204 L522,234 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M566,233 L590,233 L596,253 L566,253 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M92,274 L130,274 L108,342 Q106,348 99,347 L77,342 Q70,340 73,333 Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M172,274 L226,274 C230,322 252,362 292,392 Q297,396 293,401 L268,428 Q264,432 259,428 C208,388 178,334 172,274 Z"/>
+        <path android:strokeColor="#FF000000" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M134,276 L138,296 Q139,300 144,300 L164,300 Q168,300 168,296 L168,276"/>
+    </group>
+</vector>

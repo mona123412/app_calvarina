@@ -19,7 +19,8 @@
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
         <ApplicationTitle>Calvarina</ApplicationTitle>
-        <ApplicationId>com.companyname.calvarina</ApplicationId>
+        <!-- ID definitivo: da non cambiare più. Con un altro ID Android la considera un'app diversa e non aggiorna quella installata. -->
+        <ApplicationId>io.github.mona123412.calvarina</ApplicationId>
         <ApplicationDisplayVersion>2.0</ApplicationDisplayVersion>
         <ApplicationVersion>2</ApplicationVersion>
 
@@ -38,11 +39,20 @@
         <Optimize>false</Optimize>
     </PropertyGroup>
 
+    <!--
+        Firma degli APK da distribuire. Chiave e password stanno FUORI dal repository: si passa il file che le indica con
+          -p:CalvarinaFirma=C:\percorso\firma.props
+        Senza, l'APK esce firmato con la chiave di prova del PC: va bene per provare, non per distribuire.
+    -->
+    <Import Project="$(CalvarinaFirma)" Condition="'$(Configuration)' == 'Release' And '$(CalvarinaFirma)' != ''" />
+    <Target Name="AvvisaFirmaDiProva" BeforeTargets="Publish" Condition="'$(Configuration)' == 'Release' And '$(AndroidKeyStore)' != 'true'">
+        <Warning Text="APK firmato con la chiave di prova: non distribuirlo. Per la firma vera aggiungi -p:CalvarinaFirma=percorso\firma.props" />
+    </Target>
+
     <ItemGroup>
-        <!-- Icona dell'app -->
+        <!-- Icona dell'app: marchio di Calvarina su fondo arancione -->
         <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#F26946" />
         <!-- Splash nativo personalizzato: vedi Platforms/Android/SplashActivity.cs -->
-        <MauiImage Include="Resources\Images\*" />
         <MauiFont Include="Resources\Fonts\*" />
     </ItemGroup>
 

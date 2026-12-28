@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Marchio di Calvarina: bersaglio e conto alla rovescia, lo stesso del sito. Disegnato da zero (GPL-3.0). -->
+<!-- Lo sfondo arancione lo mette calvarina.csproj; il margine serve perché Android ritaglia i bordi. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-10 -10 60 60">
+  <path d="M20 8.5A11.5 11.5 0 1 1 8.5 20" fill="none" stroke="#0B0D17" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="20" cy="20" r="4.4" fill="#0B0D17"/>
+</svg>
